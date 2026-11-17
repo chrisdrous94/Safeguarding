@@ -1839,7 +1839,13 @@ async function loadRoleLabels(){
   }catch(e){ /* non-fatal — role names just show their default until next load */ }
 }
 
-async function syncData(){
+let _syncInFlight = null;
+function syncData(){
+  if(_syncInFlight) return _syncInFlight;
+  _syncInFlight = performSyncData().finally(()=>{ _syncInFlight=null; });
+  return _syncInFlight;
+}
+async function performSyncData(){
   if(SOURCE!=='live' || !SCRIPT_URL){ renderAll(); toast('Refreshed','info'); return; }
   const ic=$('syncIcon'); ic.classList.add('animate-spin');
   try{
@@ -1879,8 +1885,7 @@ async function syncData(){
       };
     });
     rebuildStudentsFromCases();
-    await loadStudentMeta();
-    await loadRoleLabels();
+    await Promise.all([loadStudentMeta(), loadRoleLabels()]);
     if(typeof data.version === 'number') DATA_VERSION = data.version;
     persist();
     renderAll(); toast('Synced with Google Sheet');
@@ -2144,33 +2149,57 @@ function onStudentsFilterChange(){ studentsVisibleCount = LIST_PAGE_SIZE; render
 const onStudentsFilterChangeDebounced = debounce(onStudentsFilterChange, 200);
 function loadMoreStudents(){ studentsVisibleCount += LIST_PAGE_SIZE; renderStudents(); }
 function renderStudents(){
+  // Group once per render instead of scanning and sorting every case for
+  // each student and again for every comparison in the student sort.
+  const casesByStudent = new Map();
+  DB.cases.forEach(c=>{
+    if(!casesByStudent.has(c.studentId)) casesByStudent.set(c.studentId, []);
+    casesByStudent.get(c.studentId).push(c);
+  });
+  const studentCases = id=>casesByStudent.get(id)||[];
+  const risks = new Map();
+  const riskFor = id=>{
+    if(risks.has(id)) return risks.get(id);
+    let top = null;
+    studentCases(id).forEach(c=>{
+      if(isOpen(c) && (!top || RISK[safeRisk(c.risk)].rank>RISK[top].rank)) top=safeRisk(c.risk);
+    });
+    const risk = top==='Critical' ? {label:'Critical',color:'crit'}
+      : top==='High' ? {label:'High risk',color:'high'}
+      : top==='Medium' ? {label:'Monitoring',color:'med'}
+      : top ? {label:'Low',color:'low'} : {label:'Standard',color:'ok'};
+    risks.set(id,risk);
+    return risk;
+  };
+  // Preserve the existing order: standard and low-risk students share a rank.
+  const rankFor = id=>({crit:4,high:3,med:2,low:1,ok:1}[riskFor(id).color]);
   const q=($('stuSearch')?.value||'').toLowerCase();
   const flag=$('stuFlag')?.value||'All';
   const isDSL = IS_ADMIN();
   $('btnImportStudents')?.classList.toggle('hidden', !IS_USER_MANAGER());
   let full=DB.students.filter(s=>{
     if(q && !`${s.name} ${s.form} ${s.year}`.toLowerCase().includes(q)) return false;
-    if(flag==='risk'){ if(!casesForStudent(s.id).some(isOpen)) return false; }
+    if(flag==='risk'){ if(!studentCases(s.id).some(isOpen)) return false; }
     else if(flag!=='All'){ if(!(s.flags||[]).includes(flag)) return false; }
     // Heads of Primary/Secondary only see students with concerns logged in their phase
     if(IS_PHASE_HEAD()){
       const phase = IS_HEAD_SECONDARY()?'Secondary':'Primary';
-      if(!casesForStudent(s.id).some(c=>caseInPhase(c, phase))) return false;
+      if(!studentCases(s.id).some(c=>caseInPhase(c, phase))) return false;
     }
     // Non-DSL users only see students with a case assigned to their role
     if(!isDSL){
-      const assignedCases = casesForStudent(s.id).filter(c=>{
+      const assignedCases = studentCases(s.id).filter(c=>{
         const assigneeList = Array.isArray(c.assignee) ? c.assignee : String(c.assignee||'').split(',').map(str=>str.trim()).filter(Boolean);
         return assigneeList.includes(ME.role);
       });
       if(!assignedCases.length) return false;
     }
     return true;
-  }).sort((a,b)=> RISK[safeRisk(studentRisk(b.id).color==='crit'?'Critical':studentRisk(b.id).color==='high'?'High':studentRisk(b.id).color==='med'?'Medium':'Low')].rank - RISK[safeRisk(studentRisk(a.id).color==='crit'?'Critical':studentRisk(a.id).color==='high'?'High':studentRisk(a.id).color==='med'?'Medium':'Low')].rank);
+  }).sort((a,b)=>rankFor(b.id)-rankFor(a.id));
   const list = full.slice(0, studentsVisibleCount);
   const remaining = full.length - list.length;
   $('studentGrid').innerHTML = (list.map(s=>{
-    const cs=casesForStudent(s.id); const open=cs.filter(isOpen).length; const r=studentRisk(s.id);
+    const cs=studentCases(s.id); const open=cs.filter(isOpen).length; const r=riskFor(s.id);
     return `<button onclick="openStudent('${s.id}')" class="text-left bg-card rounded-3xl border border-line shadow-soft p-4 hover:shadow-lift transition-shadow">
       <div class="flex items-start justify-between mb-3"><div class="flex items-center gap-3">${avatar(s.name,'w-11 h-11')}
         <div><div class="font-bold text-ink">${esc(s.name)}</div><div class="text-[11px] font-semibold text-slate-400">${esc(s.year)} · ${esc(s.form)}</div></div></div>
@@ -6025,7 +6054,7 @@ function persistSession(){
   hideAuthOverlay();
   paintUser();
   applyRoleLayout();
-  renderAll();
+  updateCounts(); populateSelects();
   go('dashboard');
   if(SOURCE==='live' && SCRIPT_URL) syncData();
   loadAppUsers();
@@ -6516,7 +6545,7 @@ function boot(){
     // interactive, then only pay for a full re-fetch if the server's data
     // actually changed since that copy was cached (see checkForUpdatesAndSync).
     loadPersisted();
-    renderAll();
+    updateCounts(); populateSelects();
     go('dashboard');
     if(SOURCE==='live'&&SCRIPT_URL) checkForUpdatesAndSync();
     loadAppUsers();

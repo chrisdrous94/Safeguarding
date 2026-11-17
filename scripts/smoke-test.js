@@ -65,6 +65,32 @@ async function main() {
     throw new Error('go() was not defined on window — app failed to load');
   }
 
+  // Exercise the student list with school-sized data. The list must not
+  // fall back to a full case scan for each student or sort comparison.
+  window.eval(`
+    ME.role='Lead DSL';
+    DB.students=Array.from({length:1000},(_,i)=>({id:'perf_'+i,name:'Student '+i,year:'Year 5',form:'5A',flags:[]}));
+    DB.cases=DB.students.flatMap((s,i)=>Array.from({length:5},(_,j)=>({
+      id:s.id+'_'+j,studentId:s.id,studentName:s.name,date:'2026-01-01',
+      risk:i===999?'Critical':'Low',status:'New',assignee:'',actions:[],category:'Other welfare'
+    })));
+    const originalStudentScan=casesForStudent;
+    casesForStudent=()=>{ throw new Error('Student rendering performed a repeated full case scan'); };
+    try {
+      renderStudents();
+      if(!document.querySelector('#studentGrid > button').textContent.includes('Student 999')) throw new Error('Highest-risk student was not first');
+      $('stuSearch').value='Student 123';
+      renderStudents();
+      if(document.querySelectorAll('#studentGrid > button').length!==1) throw new Error('Student search returned the wrong results');
+    } finally {
+      casesForStudent=originalStudentScan;
+      $('stuSearch').value='';
+      DB={students:[],cases:[],audit:[]};
+      ME.role='Teacher';
+    }
+  `);
+  console.log('PASS: student sorting and search with 1,000 students / 5,000 cases, without repeated case scans.');
+
   const views = ['dashboard', 'concerns', 'students', 'families', 'tasks', 'analytics', 'audit', 'teacher-home'];
   for (const view of views) {
     window.go(view);
