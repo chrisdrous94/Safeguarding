@@ -75,6 +75,19 @@ tailwind.config = {
   .nav-active{ background:#fff; color:#0a5b53; box-shadow:0 1px 2px rgba(15,27,26,.05); }
   .nav-active .nav-ico{ color:#0d7a6f; }
   .pb-safe{ padding-bottom:max(0px,env(safe-area-inset-bottom)); }
+  #incidentPrintReport { display:none; }
+  @media print {
+    body.printing-incident > :not(#incidentPrintReport) { display:none !important; }
+    body.printing-incident { background:#fff; color:#111; overflow:visible; }
+    body.printing-incident #incidentPrintReport { display:block; font:11pt/1.45 Arial,sans-serif; }
+    #incidentPrintReport h1 { margin-bottom:8pt; font-size:19pt; }
+    #incidentPrintReport h2 { margin-top:14pt; font-size:13pt; }
+    #incidentPrintReport dl > div { margin:8pt 0; }
+    #incidentPrintReport dt { font-weight:bold; break-after:avoid; }
+    #incidentPrintReport dd { white-space:pre-wrap; overflow-wrap:anywhere; }
+    #incidentPrintReport .body-map-wrap { break-inside:avoid; }
+    #incidentPrintReport .body-dot { print-color-adjust:exact; }
+  }
   #incidentForm [hidden]{ display:none; }
   /* Body map styling */
   .body-map-wrap{ max-width:320px; }
@@ -682,15 +695,43 @@ tailwind.config = {
   </div>
 </section>
 <section data-view="incidents" class="hidden space-y-4">
-  <div class="flex flex-wrap justify-end gap-2">
-    <button type="button" onclick="loadIncidentReports()" class="px-4 h-10 rounded-full border border-line bg-card text-sm font-bold">Refresh</button>
-    <button type="button" onclick="openIncidentReport()" class="px-4 h-10 rounded-full bg-brand text-white text-sm font-bold">New incident / accident report</button>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div role="group" aria-label="Incident view" class="inline-flex p-1 rounded-full bg-card border border-line">
+      <button id="incidentReportsTab" type="button" aria-pressed="true" aria-controls="incidentReportList" onclick="showIncidentPanel(false)" class="px-4 h-9 rounded-full text-sm font-bold aria-pressed:bg-brandSoft aria-pressed:text-onBrandSoft">Reports</button>
+      <button id="incidentAnalyticsTab" type="button" aria-pressed="false" aria-controls="incidentAnalytics" onclick="showIncidentPanel(true)" class="px-4 h-9 rounded-full text-sm font-bold aria-pressed:bg-brandSoft aria-pressed:text-onBrandSoft">Analytics</button>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" onclick="loadIncidentReports()" class="px-4 h-10 rounded-full border border-line bg-card text-sm font-bold">Refresh</button>
+      <button type="button" onclick="openIncidentReport()" class="px-4 h-10 rounded-full bg-brand text-white text-sm font-bold">New incident / accident report</button>
+    </div>
   </div>
   <div id="incidentReportStatus" role="status" class="text-sm text-slate-600"></div>
   <div id="incidentReportList" class="space-y-3"></div>
+  <section id="incidentAnalytics" hidden class="space-y-4" aria-label="Incident and accident analytics">
+    <div class="flex flex-wrap items-end gap-3 rounded-2xl bg-card border border-line p-4">
+      <label class="text-sm font-bold text-ink">Date range
+        <select id="incidentPeriod" class="block mt-1 px-3 h-10 rounded-xl bg-surface border border-line">
+          <option value="rolling">Last 30 days</option>
+          <option value="month">This month</option>
+          <option value="school">This academic year</option>
+          <option value="custom">Custom range</option>
+        </select>
+      </label>
+      <div id="incidentCustomDates" hidden>
+        <div class="flex flex-wrap gap-3">
+          <label class="text-sm font-bold text-ink">From<input id="incidentDateStart" type="date" class="block mt-1 px-3 h-10 rounded-xl bg-surface border border-line"></label>
+          <label class="text-sm font-bold text-ink">To<input id="incidentDateEnd" type="date" class="block mt-1 px-3 h-10 rounded-xl bg-surface border border-line"></label>
+        </div>
+      </div>
+      <p id="incidentAnalyticsRange" role="status" class="text-sm text-slate-600"></p>
+    </div>
+    <div id="incidentAnalyticsResults" class="space-y-4"></div>
+  </section>
 </section>
 </main>
 </div>
+
+<article id="incidentPrintReport"></article>
 
 <dialog id="reportTypeDialog" aria-labelledby="reportTypeTitle" class="w-11/12 max-w-md rounded-4xl bg-surface shadow-lift backdrop:bg-ink/50">
   <div class="p-5">
@@ -714,9 +755,11 @@ tailwind.config = {
     <div class="p-5 space-y-4">
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="block text-sm font-semibold text-slate-700" >Your name<input name="reporter" type="text" autocomplete="name" maxlength="200" required class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
-        <label class="block text-sm font-semibold text-slate-700" >People involved<input name="people" type="text" maxlength="500" placeholder="Names and class, if known" required class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
+        <label class="block text-sm font-semibold text-slate-700" >People involved<input name="people" type="text" maxlength="500" placeholder="First name, surname" aria-describedby="incidentStudentNameHint" required class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm">
+          <span id="incidentStudentNameHint" class="block mt-1 text-xs font-medium text-slate-500">For each student, enter their first name followed by their surname, exactly as recorded in the LMS.</span>
+        </label>
         <label class="block text-sm font-semibold text-slate-700">Location<select name="locationChoice" required data-incident-other class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Select…</option><option>Classroom</option><option>Playground</option><option>Corridor or stairs</option><option>Sports area</option><option>Dining hall</option><option>Toilets</option><option>School entrance</option><option>Off-site / school trip</option><option>Other</option></select></label>
-        <label class="block text-sm font-semibold text-slate-700" hidden>Enter the location<input name="locationOther" type="text" maxlength="200" class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
+        <label class="block text-sm font-semibold text-slate-700" hidden>Enter the location<input name="locationOther" type="text" maxlength="192" class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
         <label class="block text-sm font-semibold text-slate-700" >Date and time (school local time)<input name="occurredAt" type="datetime-local" required class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
         <label class="block text-sm font-semibold text-slate-700">What happened<select name="eventChoice" required data-incident-other class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Select…</option><option data-type="Accident">Slip, trip or fall</option><option data-type="Accident">Collision or bump</option><option data-type="Accident">Sports or play injury</option><option data-type="Accident">Cut or contact with an object</option><option data-type="Incident">Sudden illness</option><option data-type="Incident">Physical altercation</option><option data-type="Near miss">Unsafe condition / near miss</option><option data-type="Incident">Other</option></select></label>
         <label class="block text-sm font-semibold text-slate-700">Injury type (optional)<select name="injuryChoice" data-incident-other class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Not recorded</option><option>No injury</option><option>Cut or graze</option><option>Bruise or swelling</option><option>Sprain or strain</option><option>Head injury</option><option>Suspected fracture</option><option>Burn</option><option>Other</option></select></label>
@@ -766,10 +809,11 @@ tailwind.config = {
       <div class="space-y-4">
         <div class="flex items-center gap-2 pb-1.5 border-b border-line"><i data-lucide="user" class="w-3.5 h-3.5 text-brand"></i><h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Who's involved</h4></div>
         <div>
-          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Student</label>
+          <label for="rStudent" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Student name</label>
           <div class="relative"><i data-lucide="user-search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
-          <input id="rStudent" list="studentList" oninput="onReportStudentInput()" placeholder="Start typing a name…" class="w-full h-12 pl-11 pr-4 rounded-2xl bg-card border border-line text-sm font-semibold"></div>
+          <input id="rStudent" list="studentList" oninput="onReportStudentInput()" aria-describedby="safeguardingStudentNameHint" placeholder="First name, surname" class="w-full h-12 pl-11 pr-4 rounded-2xl bg-card border border-line text-sm font-semibold"></div>
           <datalist id="studentList"></datalist>
+          <p id="safeguardingStudentNameHint" class="text-xs text-slate-600 mt-1.5 font-medium">Enter the student’s first name followed by their surname, exactly as recorded in the LMS.</p>
           <p class="text-[11px] text-slate-400 mt-1.5 font-medium">New name? It will be added to the register automatically.</p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1898,11 +1942,6 @@ function safeDate(v){
   const d = new Date(v);
   return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 }
-// DATA_VERSION tracks the server's PropertiesService write counter (bumped
-// by every case/user/SEND/family write). checkForUpdatesAndSync() compares
-// against it before doing a full re-fetch, so repeated navigation/boot don't
-// re-download unchanged data — only an actual change on the server does.
-let DATA_VERSION = 0;
 let STUDENT_META = {}; // studentId -> { familyId, notes, name, year, form } — see saveStudentMeta/importStudentsAction
 let FAMILIES = []; // { familyId, familyName, studentIds[], notes } — see loadFamilies / Work Item 5
 // roleKey -> custom display name (see getRoleLabels/saveRoleLabelsAction). Every
@@ -1913,26 +1952,35 @@ function roleLabel(key){ key = normalizeRole(key); return normalizeRole(ROLE_LAB
 // Shared by every role <select> (uRole, setRole) — value stays the raw
 // permission key, only the visible text follows the custom label.
 function roleOptionsHtml(){ return ASSIGNABLE_ROLES.map(r=>`<option value="${esc(r)}">${esc(roleLabel(r))}</option>`).join(''); }
-async function loadRoleLabels(){
-  if(!CAN_USE_APPS_SCRIPT()) return;
-  try{
-    const res = await scriptCall('getRoleLabels', {});
-    if(res && res.ok) ROLE_LABELS = res.labels || {};
-  }catch(e){ /* non-fatal — role names just show their default until next load */ }
+let syncInFlight = null;
+function syncData(){
+  const token = ME.token;
+  const url = SCRIPT_URL;
+  if(syncInFlight?.token === token && syncInFlight.url === url) return syncInFlight.promise;
+  const run = {token,url};
+  syncInFlight = run;
+  run.promise = performSyncData(run).finally(() => {
+    if(syncInFlight===run) syncInFlight = null;
+  });
+  return run.promise;
 }
 
-let _syncInFlight = null;
-function syncData(){
-  if(_syncInFlight) return _syncInFlight;
-  _syncInFlight = performSyncData().finally(()=>{ _syncInFlight=null; });
-  return _syncInFlight;
-}
-async function performSyncData(){
-  if(SOURCE!=='live' || !SCRIPT_URL){ renderAll(); toast('Refreshed','info'); return; }
-  const ic=$('syncIcon'); ic.classList.add('animate-spin');
+async function performSyncData(run){
+  if(!CAN_USE_APPS_SCRIPT()){ renderAll(); toast('Refreshed','info'); return; }
+  if(!run.token) return;
+  const isCurrent = () => ME.token === run.token && SCRIPT_URL === run.url && SOURCE === 'live';
+  const ic = $('syncIcon');
+  ic.classList.add('animate-spin');
   try{
-    const data = await scriptCall('getCases', {});
+    const [data, meta, labels] = await Promise.all([
+      scriptCall('getCases', { compact:true }),
+      readStudentMeta(),
+      scriptCall('getRoleLabels').catch(() => null)
+    ]);
+    if(!isCurrent()) return;
     if(!data.ok || data.status!=='success') throw new Error(data.error||data.message||'Sync failed');
+    if(meta) STUDENT_META = meta;
+    if(labels?.ok) ROLE_LABELS = labels.labels || {};
     DB.cases=(data.data||[]).map(r=>{
       const p = r.payload || {};
       return {
@@ -1967,22 +2015,13 @@ async function performSyncData(){
       };
     });
     rebuildStudentsFromCases();
-    await Promise.all([loadStudentMeta(), loadRoleLabels()]);
-    if(typeof data.version === 'number') DATA_VERSION = data.version;
     persist();
     renderAll(); toast('Synced with Google Sheet');
-  }catch(e){ toast(e.message,'error'); }
-  finally{ ic.classList.remove('animate-spin'); }
-}
-// Boot-time warm start: only pay for a full re-fetch if the server's data
-// actually changed since we last cached it locally.
-async function checkForUpdatesAndSync(){
-  if(SOURCE!=='live' || !SCRIPT_URL) return;
-  try{
-    const v = await scriptCall('getVersion', {});
-    if(v && v.ok && DB.cases.length && v.version === DATA_VERSION){ return; }
-    await syncData();
-  }catch(e){ await syncData(); }
+  }catch(e){
+    if(isCurrent()) toast(e.message,'error');
+  }finally{
+    if(syncInFlight===run) ic.classList.remove('animate-spin');
+  }
 }
 function rebuildStudentsFromCases(){
   const map={};
@@ -2008,18 +2047,22 @@ function applyStudentMeta(){
     s.studentNotes = meta ? meta.notes : (s.studentNotes||'');
   });
 }
+async function readStudentMeta(){
+  try{
+    const res = await scriptCall('listStudentMeta');
+    return res?.ok ? Object.fromEntries((res.data||[]).map(meta => [meta.id,meta])) : null;
+  }catch(e){ return null; }
+}
+
 async function loadStudentMeta(){
   if(!CAN_USE_APPS_SCRIPT()) return;
-  try{
-    const res = await scriptCall('listStudentMeta', {});
-    if(res && res.ok){
-      STUDENT_META = {};
-      (res.data||[]).forEach(m=>{ STUDENT_META[m.id] = m; });
-      // Full rebuild (not just applyStudentMeta()) so roster-only students
-      // (imported via CSV, no case yet) get merged into DB.students too.
-      rebuildStudentsFromCases();
-    }
-  }catch(e){ /* non-fatal — family grouping just won't show until next sync */ }
+  const token = ME.token;
+  const url = SCRIPT_URL;
+  const meta = await readStudentMeta();
+  if(meta && ME.token === token && SCRIPT_URL === url){
+    STUDENT_META = meta;
+    rebuildStudentsFromCases();
+  }
 }
 </script>
 <script>
@@ -2455,6 +2498,7 @@ const INCIDENT_REPORT_DETAILS = {
 let incidentMarkers = [];
 let incidentSubmissionId = '';
 let incidentListRequest = 0;
+let incidentReports = null;
 
 function updateIncidentFormFields(){
   const fields = $('incidentForm').elements;
@@ -2546,8 +2590,7 @@ async function submitIncidentReport(event){
     }
   }
   const data = Object.fromEntries(new FormData(event.currentTarget));
-  const choice = (selected, detail) => selected === 'Other'
-    ? detail.trim() : [selected, detail?.trim()].filter(Boolean).join(' — ');
+  const choice = (selected, detail) => [selected, detail?.trim()].filter(Boolean).join(' — ');
   const payload = {
     id:incidentSubmissionId,
     reporter:data.reporter,
@@ -2595,6 +2638,10 @@ function clearIncidentReports(){
   incidentListRequest++;
   $('incidentReportStatus').textContent = '';
   $('incidentReportList').replaceChildren();
+  $('incidentAnalyticsResults').replaceChildren();
+  $('incidentAnalyticsRange').textContent = '';
+  clearIncidentPrint();
+  incidentReports = null;
 }
 
 async function loadIncidentReports(){
@@ -2602,7 +2649,6 @@ async function loadIncidentReports(){
   if(!canViewIncidents() || CURRENT_VIEW!=='incidents') return;
   const request = incidentListRequest;
   const status = $('incidentReportStatus');
-  const list = $('incidentReportList');
   status.textContent = 'Loading reports…';
   let result;
   try{
@@ -2616,30 +2662,206 @@ async function loadIncidentReports(){
     return;
   }
 
-  status.textContent = result.data.length ? '' : 'No incident or accident reports yet.';
-  list.innerHTML = result.data.map(report => {
-    const details = Object.entries(INCIDENT_REPORT_DETAILS).map(([key,label]) =>
-      `<div><dt class="text-xs font-bold text-slate-500">${esc(label)}</dt><dd class="whitespace-pre-wrap break-words text-sm text-ink">${esc(key==='occurredAt' ? report[key]?.replace('T',' ') : report[key]) || '—'}</dd></div>`
-    ).join('');
-    return `<details class="rounded-2xl bg-card border border-line p-4">
-      <summary class="cursor-pointer break-words text-sm font-bold text-ink">${esc(report.type)} · ${esc(report.occurredAt?.replace('T',' '))} · ${esc(report.people)}</summary>
-      <dl class="mt-4 grid gap-3 sm:grid-cols-2">${details}</dl>
-      ${report.bodyMap?.length ? '<div class="mt-4 space-y-2" data-incident-markers></div>' : ''}
-    </details>`;
-  }).join('');
+  incidentReports = result.data;
+  status.textContent = incidentReports.length ? '' : 'No incident or accident reports yet.';
+  renderIncidentReports();
+  renderIncidentAnalytics();
+}
 
+function incidentReportFields(report){
+  return Object.entries(INCIDENT_REPORT_DETAILS).map(([key,label]) =>
+    `<div><dt class="text-xs font-bold text-slate-500">${esc(label)}</dt><dd class="whitespace-pre-wrap break-words text-sm text-ink">${esc(key==='occurredAt' ? report[key]?.replace('T',' ') : report[key]) || '—'}</dd></div>`
+  ).join('');
+}
+
+function renderIncidentMarkers(wrap, markers){
+  if(!markers?.length) return;
+  wrap.innerHTML = '<h2 class="text-sm font-bold">Injury locations</h2><div class="relative w-full max-w-[300px]"></div>' +
+    '<ol>' + markers.map((mark,i) => {
+      const area = mark.x < 50 ? 'Front' : 'Back';
+      return `<li class="text-sm break-words">${i+1}. ${area} · ${esc(mark.note || 'Marked on body map')}</li>`;
+    }).join('') + '</ol>';
+  buildBodyMap(wrap.children[1], markers, false);
+}
+
+function renderIncidentReports(){
+  const list = $('incidentReportList');
+  list.innerHTML = incidentReports.map(report =>
+    `<details class="rounded-2xl bg-card border border-line p-4">
+      <summary class="cursor-pointer break-words text-sm font-bold text-ink">${esc(report.type)} · ${esc(report.occurredAt?.replace('T',' '))} · ${esc(report.people)}</summary>
+      <button type="button" data-print-report class="mt-4 px-4 h-10 rounded-full border border-line text-sm font-bold">Print report</button>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2">${incidentReportFields(report)}</dl>
+      ${report.bodyMap?.length ? '<div class="mt-4 space-y-2" data-incident-markers></div>' : ''}
+    </details>`
+  ).join('');
   [...list.children].forEach((details,index) => {
+    const report = incidentReports[index];
+    details.querySelector('[data-print-report]').addEventListener('click', () => printIncidentReport(report));
     const wrap = details.querySelector('[data-incident-markers]');
     if(!wrap) return;
     details.addEventListener('toggle', () => {
-      if(!details.open || wrap.hasChildNodes()) return;
-      const markers = result.data[index].bodyMap;
-      wrap.innerHTML = '<h3 class="text-sm font-bold">Injury locations</h3><div class="relative w-full max-w-[300px]"></div>' +
-        markers.map((mark,i) => `<p class="text-sm break-words">${i+1}. ${esc(mark.note || 'Marked')}</p>`).join('');
-      buildBodyMap(wrap.children[1], markers, false);
+      if(details.open && !wrap.hasChildNodes()) renderIncidentMarkers(wrap, report.bodyMap);
     });
   });
 }
+
+function clearIncidentPrint(){
+  document.body.classList.remove('printing-incident');
+  $('incidentPrintReport').replaceChildren();
+}
+
+window.addEventListener('afterprint', clearIncidentPrint);
+
+async function printIncidentReport(report){
+  if(!canViewIncidents() || CURRENT_VIEW!=='incidents' || !incidentReports?.includes(report)) return;
+  const printArea = $('incidentPrintReport');
+  printArea.innerHTML = `<h1>Incident / accident report</h1>
+    <p>${esc(report.type)} · Reference ${esc(report.id)}</p>
+    <p>Submitted ${esc(report.submittedAt?.replace('T',' ').replace('Z',' UTC'))}</p>
+    <dl>${incidentReportFields(report)}</dl><div></div>`;
+  renderIncidentMarkers(printArea.lastElementChild, report.bodyMap);
+  const heading = printArea.firstElementChild;
+  const image = printArea.querySelector('img');
+  if(image?.decode){
+    await Promise.race([image.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1200))]);
+  }
+  if(printArea.firstElementChild !== heading || !canViewIncidents()) return;
+  document.body.classList.add('printing-incident');
+  try{ window.print(); }
+  catch(e){
+    clearIncidentPrint();
+    toast('Could not open the print dialog.', 'error');
+  }
+}
+
+function showIncidentPanel(analytics){
+  if(!canViewIncidents() || CURRENT_VIEW!=='incidents') return;
+  $('incidentAnalyticsTab').setAttribute('aria-pressed', String(analytics));
+  $('incidentReportsTab').setAttribute('aria-pressed', String(!analytics));
+  $('incidentAnalytics').hidden = !analytics;
+  $('incidentReportList').hidden = analytics;
+  if(analytics) renderIncidentAnalytics();
+}
+
+function incidentDateRange(){
+  const now = new Date();
+  const end = toDatetimeLocalValue(now).slice(0,10);
+  const start = new Date(now);
+  switch($('incidentPeriod').value){
+    case 'custom': return [$('incidentDateStart').value, $('incidentDateEnd').value];
+    case 'month': start.setDate(1); break;
+    case 'school':
+      start.setFullYear(now.getFullYear() - (now.getMonth() < 8 ? 1 : 0),8,1);
+      break;
+    default: start.setDate(now.getDate() - 29);
+  }
+  return [toDatetimeLocalValue(start).slice(0,10), end];
+}
+
+function countIncidentGroups(reports, groupForReport){
+  const counts = new Map();
+  for(const report of reports){
+    const group = groupForReport(report);
+    counts.set(group, (counts.get(group) || 0) + 1);
+  }
+  return [...counts].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+function incidentChoiceGroup(value, options){
+  const label = String(value || '').split(' — ',1)[0].trim();
+  if(!label) return 'Not recorded';
+  return options.find(option => option.toLowerCase()===label.toLowerCase()) || 'Other / free text';
+}
+
+function incidentTrend(reports, start, end){
+  const monthIndex = date => Number(date.slice(0,4))*12 + Number(date.slice(5,7)) - 1;
+  const from = monthIndex(start);
+  const through = monthIndex(end);
+  const monthly = through-from < 24;
+  const counts = new Map(countIncidentGroups(reports, report => report.occurredAt.slice(0, monthly ? 7 : 4)));
+  if(!monthly){
+    return [...counts].sort(([yearA],[yearB]) => yearA.localeCompare(yearB));
+  }
+  const format = new Intl.DateTimeFormat('en-GB',{month:'short',year:'numeric'});
+  return Array.from({length:through-from+1}, (_,index) => {
+    const month = from+index;
+    const year = Math.floor(month/12);
+    const key = year + '-' + String(month%12+1).padStart(2,'0');
+    return [format.format(new Date(key+'-01T12:00:00')), counts.get(key) || 0];
+  });
+}
+
+function incidentAnalyticsCard(title, groups){
+  const max = Math.max(1,...groups.map(([,count]) => count));
+  return `<section class="min-w-0 rounded-2xl bg-card border border-line p-4">
+    <h3 class="font-bold text-ink mb-3">${esc(title)}</h3>
+    <ul class="space-y-2">${groups.map(([label,count]) =>
+      `<li><div class="flex justify-between gap-2 text-sm"><span>${esc(label)}</span><strong>${count}</strong></div>
+        <div aria-hidden="true" class="h-1.5 mt-1 rounded-full bg-dim"><div class="h-full rounded-full bg-brand" style="width:${count/max*100}%"></div></div></li>`
+    ).join('')}</ul>
+  </section>`;
+}
+
+function renderIncidentAnalytics(){
+  if(!canViewIncidents() || CURRENT_VIEW!=='incidents' || $('incidentAnalytics').hidden) return;
+  const custom = $('incidentPeriod').value==='custom';
+  $('incidentCustomDates').hidden = !custom;
+  const [start,end] = incidentDateRange();
+  const range = $('incidentAnalyticsRange');
+  const results = $('incidentAnalyticsResults');
+  results.replaceChildren();
+  if(!start || !end || start>end){
+    range.textContent = 'Choose a start date and an end date on or after it.';
+    return;
+  }
+
+  const formatDay = date => fmtDate(date+'T12:00:00');
+  range.textContent = formatDay(start) + ' – ' + formatDay(end);
+  if(!incidentReports) return;
+
+  const reports = incidentReports.filter(report => {
+    const date = report.occurredAt?.slice(0,10);
+    return date >= start && date <= end;
+  });
+  const types = new Map(countIncidentGroups(reports, report => report.type));
+  const stats = [['Total reports',reports.length], ...['Incident','Accident','Near miss'].map(type => [
+    {Incident:'Incidents',Accident:'Accidents','Near miss':'Near misses'}[type], types.get(type) || 0
+  ])];
+  results.innerHTML = `<dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">${stats.map(([label,count]) =>
+    `<div class="rounded-2xl bg-card border border-line p-4"><dt class="text-sm font-bold text-slate-600">${label}</dt><dd class="text-2xl font-bold text-ink">${count}</dd></div>`
+  ).join('')}</dl>`;
+  if(!reports.length){
+    results.insertAdjacentHTML('beforeend','<p class="text-sm text-slate-600">No reports recorded in this date range.</p>');
+    return;
+  }
+  const cards = [
+    ['Locations','location','locationChoice'],
+    ['Causes','description','eventChoice'],
+    ['Injuries','injury','injuryChoice'],
+    ['First aid','firstAid','firstAidChoice']
+  ].map(([title,field,choice]) => {
+    const options = Array.from(incidentForm.elements[choice].options, option => option.value).filter(Boolean);
+    return incidentAnalyticsCard(title,countIncidentGroups(reports, report => incidentChoiceGroup(report[field],options)));
+  });
+  results.insertAdjacentHTML('beforeend',
+    incidentAnalyticsCard('Reports over time',incidentTrend(reports,start,end)) +
+    `<div class="grid gap-3 sm:grid-cols-2">${cards.join('')}</div>` +
+    '<p class="text-xs text-slate-600">Older free-text entries are grouped together where a category cannot be determined.</p>');
+}
+
+$('incidentPeriod').addEventListener('change', () => {
+  if($('incidentPeriod').value==='custom' && !$('incidentDateStart').value && !$('incidentDateEnd').value){
+    const now = new Date();
+    const start = new Date(now);
+    start.setDate(start.getDate()-29);
+    $('incidentDateStart').value = toDatetimeLocalValue(start).slice(0,10);
+    $('incidentDateEnd').value = toDatetimeLocalValue(now).slice(0,10);
+  }
+  renderIncidentAnalytics();
+});
+$('incidentDateStart').addEventListener('change', renderIncidentAnalytics);
+$('incidentDateEnd').addEventListener('change', renderIncidentAnalytics);
+
 
 // ---------- REPORT a concern ----------
 // Fills the Class field once the typed name exactly matches a known student
@@ -5722,13 +5944,17 @@ function filterRestrictedCases(list, sessionUser){
     return Array.isArray(c.restrictedTo) && uid && c.restrictedTo.indexOf(uid) >= 0;
   });
 }
-function getCases(sessionUser){
+function getCases(sessionUser, compact){
   const cached = cacheGetJson('cases_meta', 'cases_chunk_');
   const version = getDataVersion();
-  if(cached) return { ok:true, status:'success', data:filterRestrictedCases(cached, sessionUser), version:version };
-  const result = getCasesFresh();
-  if(result.ok) cachePutJson('cases_meta', 'cases_chunk_', result.data);
-  result.data = filterRestrictedCases(result.data || [], sessionUser);
+  const result = cached ? { ok:true, status:'success', data:cached } : getCasesFresh();
+  if(!cached && result.ok) cachePutJson('cases_meta', 'cases_chunk_', result.data);
+  const visible = filterRestrictedCases(result.data || [], sessionUser);
+  // New clients can read the canonical payload directly. Older clients
+  // and legacy rows still receive the original shape.
+  result.data = compact ? visible.map(row => row.payload
+    ? { rowId:row.rowId, payload:row.payload }
+    : row) : visible;
   result.version = version;
   return result;
 }
@@ -6232,7 +6458,7 @@ function doPost(e){
       case 'changeOwnCode': return jsonOut(changeOwnCode(user, p.currentCode, p.newCode));
       case 'updateOwnProfile': return jsonOut(updateOwnProfile(user, p.firstName, p.lastName));
       case 'getVersion': return jsonOut({ ok:true, version:getDataVersion() });
-      case 'getCases': return jsonOut(getCases(user));
+      case 'getCases': return jsonOut(getCases(user, p.compact === true));
       case 'listIncidentReports': return jsonOut(listIncidentReports(user));
       case 'syncCase': return jsonOut(upsertCaseRecord(p.payload));
       case 'updateStatus': return jsonOut(updateCaseStatus(p.rowId, p.caseId, p.status));
@@ -6279,7 +6505,8 @@ function copyScript(){ navigator.clipboard?.writeText(APPSCRIPT).then(()=>toast(
 async function scriptCall(action, params={}){
   if(!CAN_USE_APPS_SCRIPT()) throw new Error('Apps Script URL not configured');
   const body = Object.assign({ action, token: ME.token }, params);
-  const res = await fetch(SCRIPT_URL, {
+  const url = SCRIPT_URL;
+  const res = await fetch(url, {
     method:'POST',
     headers:{ 'Content-Type':'text/plain;charset=utf-8' },
     body: JSON.stringify(body)
@@ -6288,7 +6515,7 @@ async function scriptCall(action, params={}){
   let data;
   try { data = JSON.parse(text); }
   catch(_e){ throw new Error('Invalid Apps Script response'); }
-  if(data && data.ok===false && data.code==='AUTH' && action!=='login'){
+  if(data && data.ok===false && data.code==='AUTH' && action!=='login' && body.token && body.token===ME.token && url===SCRIPT_URL){
     handleSessionExpired();
   }
   return data;
@@ -6524,6 +6751,8 @@ function signOut(){
   // Reset user state
   LS.set('ics_db','');
   DB = { students:[], cases:[], audit:[] };
+  STUDENT_META = {};
+  ROLE_LABELS = {};
 
   ME.name = '';
   ME.role = 'Teacher';
@@ -6588,6 +6817,8 @@ function handleSessionExpired(){
   LS.set('ics_db','');
   ME.token = '';
   DB = { students:[], cases:[], audit:[] };
+  STUDENT_META = {};
+  ROLE_LABELS = {};
   try { renderAll(); } catch(e) {} // see the matching comment in signOut()
   toast('Your session expired. Please sign in again.', 'warning');
   const overlay = $('authOverlay');
@@ -6927,13 +7158,11 @@ function boot(){
     paintUser();
     applyRoleLayout();
     hideAuthOverlay();
-    // Warm start from the last locally-cached copy so the app is instantly
-    // interactive, then only pay for a full re-fetch if the server's data
-    // actually changed since that copy was cached (see checkForUpdatesAndSync).
+    // Show locally cached data while the live sync runs.
     loadPersisted();
     updateCounts(); populateSelects();
     go('dashboard');
-    if(SOURCE==='live'&&SCRIPT_URL) checkForUpdatesAndSync();
+    if(CAN_USE_APPS_SCRIPT()) syncData();
     loadAppUsers();
     loadFamilies();
     resetIdleTimer();

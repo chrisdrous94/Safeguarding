@@ -902,13 +902,17 @@ function filterRestrictedCases(list, sessionUser){
     return Array.isArray(c.restrictedTo) && uid && c.restrictedTo.indexOf(uid) >= 0;
   });
 }
-function getCases(sessionUser){
+function getCases(sessionUser, compact){
   const cached = cacheGetJson('cases_meta', 'cases_chunk_');
   const version = getDataVersion();
-  if(cached) return { ok:true, status:'success', data:filterRestrictedCases(cached, sessionUser), version:version };
-  const result = getCasesFresh();
-  if(result.ok) cachePutJson('cases_meta', 'cases_chunk_', result.data);
-  result.data = filterRestrictedCases(result.data || [], sessionUser);
+  const result = cached ? { ok:true, status:'success', data:cached } : getCasesFresh();
+  if(!cached && result.ok) cachePutJson('cases_meta', 'cases_chunk_', result.data);
+  const visible = filterRestrictedCases(result.data || [], sessionUser);
+  // New clients can read the canonical payload directly. Older clients
+  // and legacy rows still receive the original shape.
+  result.data = compact ? visible.map(row => row.payload
+    ? { rowId:row.rowId, payload:row.payload }
+    : row) : visible;
   result.version = version;
   return result;
 }
@@ -1412,7 +1416,7 @@ function doPost(e){
       case 'changeOwnCode': return jsonOut(changeOwnCode(user, p.currentCode, p.newCode));
       case 'updateOwnProfile': return jsonOut(updateOwnProfile(user, p.firstName, p.lastName));
       case 'getVersion': return jsonOut({ ok:true, version:getDataVersion() });
-      case 'getCases': return jsonOut(getCases(user));
+      case 'getCases': return jsonOut(getCases(user, p.compact === true));
       case 'listIncidentReports': return jsonOut(listIncidentReports(user));
       case 'syncCase': return jsonOut(upsertCaseRecord(p.payload));
       case 'updateStatus': return jsonOut(updateCaseStatus(p.rowId, p.caseId, p.status));
