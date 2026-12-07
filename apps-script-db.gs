@@ -1296,6 +1296,103 @@ function doGet(e){
   return jsonOut({ ok:false, error:'This API only accepts POST requests.' });
 }
 
+// ── Incident and accident reports ────────────────────────────────────────
+const INCIDENT_SHEET = 'incident_reports';
+const INCIDENT_FIELDS = {
+  occurredAt: ['Date and time', 16, true],
+  location: ['Location', 200, true],
+  people: ['People involved', 500, true],
+  type: ['Report type', 20, true],
+  description: ['What happened', 5000, true],
+  injury: ['Injury details', 2000, false],
+  firstAid: ['First aid', 2000, false],
+  actionTaken: ['Immediate action', 2000, false],
+  witnesses: ['Witnesses', 500, false],
+  parentNotified: ['Parent or carer notified', 20, true],
+  reporter: ['Your name', 200, true]
+};
+const INCIDENT_HEADERS = ['id', 'submittedAt'].concat(Object.keys(INCIDENT_FIELDS), ['bodyMap']);
+
+function publicSubmitIncident(payload){
+  const p = payload || {};
+  if(typeof p.id !== 'string' || !/^[a-f0-9]{32}$/.test(p.id)){
+    return { ok:false, error:'Invalid report reference. Reopen the form and try again.' };
+  }
+  const values = {};
+  for(const key of Object.keys(INCIDENT_FIELDS)){
+    const [label, limit, required] = INCIDENT_FIELDS[key];
+    const value = typeof p[key] === 'string' ? p[key].trim() : '';
+    if(required && !value) return { ok:false, error:label + ' is required.' };
+    if(value.length > limit) return { ok:false, error:label + ' must be at most ' + limit + ' characters.' };
+    values[key] = value;
+  }
+
+  const occurred = new Date(values.occurredAt + ':00Z');
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(values.occurredAt) ||
+     !Number.isFinite(occurred.getTime()) || occurred.toISOString().slice(0,16) !== values.occurredAt){
+    return { ok:false, error:'Enter a valid incident date and time.' };
+  }
+  if(!['Incident', 'Accident', 'Near miss'].includes(values.type) ||
+     !['Yes', 'No', 'Not applicable'].includes(values.parentNotified)){
+    return { ok:false, error:'Select a valid report type and parent notification status.' };
+  }
+
+  if(!Array.isArray(p.bodyMap) || p.bodyMap.length > 20){
+    return { ok:false, error:'Add up to 20 injury markers.' };
+  }
+  const marks = [];
+  for(const mark of p.bodyMap){
+    if(!mark || !Number.isFinite(mark.x) || !Number.isFinite(mark.y) ||
+       mark.x < 0 || mark.x > 100 || mark.y < 0 || mark.y > 100 ||
+       typeof mark.note !== 'string' || mark.note.length > 200){
+      return { ok:false, error:'An injury marker is invalid or its note exceeds 200 characters.' };
+    }
+    marks.push({ x:mark.x, y:mark.y, note:mark.note.trim() });
+  }
+
+  return withLock(function(){
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const existing = ss.getSheetByName(INCIDENT_SHEET);
+    const count = existing ? existing.getLastRow() - 1 : 0;
+    if(count > 0 && existing.getRange(2,1,count,1).createTextFinder(p.id).matchEntireCell(true).findNext()){
+      return { ok:true };
+    }
+    if(!checkGlobalRateLimit('public_incident_count', 20, 300)){
+      return { ok:false, error:'Too many reports submitted recently. Please wait a few minutes and retry.' };
+    }
+    const sh = getOrCreateSheet(INCIDENT_SHEET, INCIDENT_HEADERS);
+    // Explicit text format preserves local occurrence times and names. The
+    // apostrophe escapes formula-like values passed to setValues.
+    const fields = Object.keys(INCIDENT_FIELDS).map(key => /^[=+\-@]/.test(values[key]) ? "'" + values[key] : values[key]);
+    const row = [p.id, new Date().toISOString()].concat(fields, [JSON.stringify(marks)]);
+    sh.getRange(sh.getLastRow()+1,1,1,row.length).setNumberFormat('@').setValues([row]);
+    SpreadsheetApp.flush();
+    return { ok:true };
+  });
+}
+
+function listIncidentReports(user){
+  // Read the current roster so demoting a user to SENDCO or disabling their
+  // account takes effect immediately, even when their session predates it.
+  const currentUser = user.id === '__admin__' ? user : loadUsers().find(u => u.id === user.id && u.active);
+  if(!currentUser || currentUser.role === 'SENDCO' || !VALID_ROLES.includes(currentUser.role)){
+    return { ok:false, error:'You do not have permission to view incident and accident reports.' };
+  }
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(INCIDENT_SHEET);
+  const count = sh ? sh.getLastRow()-1 : 0;
+  if(count <= 0) return { ok:true, data:[] };
+
+  const rows = sh.getRange(2,1,count,INCIDENT_HEADERS.length).getDisplayValues();
+  const data = rows.filter(row => row[0]).reverse().map(row => {
+    const report = {};
+    INCIDENT_HEADERS.forEach((key, index) => {
+      report[key] = key === 'bodyMap' ? parseJsonCell(row[index], []) : row[index];
+    });
+    return report;
+  });
+  return { ok:true, data:data };
+}
+
 function doPost(e){
   try{
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -1304,6 +1401,7 @@ function doPost(e){
 
     if(action === 'login') return jsonOut(rateLimited(p.code, function(){ return loginByCode(p.code); }));
     if(action === 'publicSyncCase') return jsonOut(publicSubmitConcern(p.payload));
+    if(action === 'publicSubmitIncident') return jsonOut(publicSubmitIncident(p.payload));
 
     const session = requireSession(p.token);
     if(!session.ok) return jsonOut(session);
@@ -1315,6 +1413,7 @@ function doPost(e){
       case 'updateOwnProfile': return jsonOut(updateOwnProfile(user, p.firstName, p.lastName));
       case 'getVersion': return jsonOut({ ok:true, version:getDataVersion() });
       case 'getCases': return jsonOut(getCases(user));
+      case 'listIncidentReports': return jsonOut(listIncidentReports(user));
       case 'syncCase': return jsonOut(upsertCaseRecord(p.payload));
       case 'updateStatus': return jsonOut(updateCaseStatus(p.rowId, p.caseId, p.status));
       case 'setCaseRestriction': return jsonOut(setCaseRestrictionAction(user, p.caseId, p.rowId, p.restricted, p.restrictedTo));

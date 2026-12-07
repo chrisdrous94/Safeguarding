@@ -80,7 +80,7 @@ tailwind.config = {
   .body-dot{ position:absolute; width:14px; height:14px; border-radius:9999px; background:#dc2626; color:#fff; display:grid; place-items:center; font-size:10px; font-weight:700; box-shadow:0 4px 10px rgba(15,23,21,0.12); border:2px solid #fff; transform:translate(-50%,-50%); }
   .body-dot:focus{ outline:none; box-shadow:0 0 0 4px rgba(220,38,38,0.12); }
   .body-map-wrap img{ display:block; width:100%; height:auto; pointer-events:none; z-index:5; }
-  .body-map-wrap #bmOverlay{ position:absolute; inset:0; z-index:10; }
+  .body-map-wrap [data-body-overlay]{ position:absolute; inset:0; z-index:10; }
   .body-dot{ z-index:20; }
   [data-tip]{ position:relative; }
   details summary::-webkit-details-marker{ display:none; }
@@ -166,9 +166,13 @@ tailwind.config = {
         Need help? Ask your Designated Safeguarding Lead (DSL) for your code
       </p>
 
-      <button onclick="openPublicReportFromAuth()" class="w-full h-12 rounded-full bg-card border border-line hover:bg-dim text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all">
+      <button id="reportTypeButton" type="button" aria-expanded="false" aria-controls="reportTypeChoices" onclick="togglePublicReportChoices()" class="w-full h-12 rounded-full bg-card border border-line hover:bg-dim text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all">
         <i data-lucide="shield-plus" class="w-4 h-4"></i>Report a concern without signing in
       </button>
+      <div id="reportTypeChoices" class="hidden grid gap-2">
+        <button type="button" onclick="openPublicReportFromAuth()" class="w-full px-4 py-3 rounded-2xl bg-brandSoft text-onBrandSoft text-sm font-bold text-left">Safeguarding / SEND concern</button>
+        <button type="button" onclick="openIncidentReport()" class="w-full px-4 py-3 rounded-2xl bg-brandSoft text-onBrandSoft text-sm font-bold text-left">Incident / accident report</button>
+      </div>
     </div>
 
   </div>
@@ -191,6 +195,7 @@ tailwind.config = {
     <p class="px-3 pt-3 pb-1.5 text-[10px] font-bold tracking-widest uppercase text-slate-400">Workspace</p>
     <button data-nav="dashboard" class="nav-btn nav-active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600"><i data-lucide="layout-dashboard" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Dashboard</button>
     <button data-nav="concerns" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><span class="flex items-center gap-3"><i data-lucide="folder-open" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Concerns</span><span id="navConcernCount" class="text-[10px] font-bold bg-dim text-slate-500 px-2 py-0.5 rounded-full">0</span></button>
+    <button data-nav="incidents" class="nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="clipboard-list" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Incidents &amp; accidents</button>
     <button data-nav="archive" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="archive" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Archive</button>
     <button data-nav="students" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="users-round" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Students</button>
     <button data-nav="families" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="git-branch" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Families</button>
@@ -679,8 +684,49 @@ tailwind.config = {
     <div id="familiesList" class="divide-y divide-line"></div>
   </div>
 </section>
+<section data-view="incidents" class="hidden space-y-4">
+  <div class="flex flex-wrap justify-end gap-2">
+    <button type="button" onclick="loadIncidentReports()" class="px-4 h-10 rounded-full border border-line bg-card text-sm font-bold">Refresh</button>
+    <button type="button" onclick="openIncidentReport()" class="px-4 h-10 rounded-full bg-brand text-white text-sm font-bold">New incident / accident report</button>
+  </div>
+  <div id="incidentReportStatus" role="status" class="text-sm text-slate-600"></div>
+  <div id="incidentReportList" class="space-y-3"></div>
+</section>
 </main>
 </div>
+
+<dialog id="incidentDialog" aria-labelledby="incidentFormTitle" class="w-11/12 sm:max-w-3xl max-h-[92vh] overflow-y-auto rounded-4xl bg-surface shadow-lift backdrop:bg-ink/50">
+  <form id="incidentForm" onsubmit="submitIncidentReport(event)">
+    <header class="p-5 bg-card border-b border-line">
+      <h2 id="incidentFormTitle" class="font-display font-bold text-ink">Incident / accident report</h2>
+      <p class="mt-1 text-xs text-slate-500">Fields marked optional can be left blank.</p>
+    </header>
+    <div class="p-5 space-y-4">
+      <label class="block text-sm font-semibold text-slate-700">Your name<input name="reporter" type="text" required maxlength="200" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm h-12"></label>
+      <label class="block text-sm font-semibold text-slate-700">Report type<select name="type" required class="w-full mt-1 px-4 h-12 rounded-2xl bg-card border border-line text-sm"><option value="">Select…</option><option>Incident</option><option>Accident</option><option>Near miss</option></select></label>
+      <label class="block text-sm font-semibold text-slate-700">Date and time (school local time)<input name="occurredAt" type="datetime-local" required class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm h-12"></label>
+      <label class="block text-sm font-semibold text-slate-700">Location<input name="location" type="text" required maxlength="200" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm h-12"></label>
+      <label class="block text-sm font-semibold text-slate-700">People involved<input name="people" type="text" required maxlength="500" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm h-12"></label>
+      <label class="block text-sm font-semibold text-slate-700">What happened<textarea name="description" rows="3" required maxlength="5000" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
+      <label class="block text-sm font-semibold text-slate-700">Injury details (optional)<textarea name="injury" rows="3" maxlength="2000" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
+      <fieldset class="rounded-2xl border border-line p-4">
+        <legend class="px-2 text-sm font-bold text-ink">Injury locations (optional)</legend>
+        <p class="mb-3 text-xs text-slate-500">Tap the body map to mark an injury. Tap a marker to remove it. You can also describe its location in Injury details.</p>
+        <div class="flex justify-center"><div id="incidentBodyMap" class="relative w-full max-w-[300px] select-none"></div></div>
+        <div id="incidentBodyNotes" class="mt-3 space-y-2"></div>
+      </fieldset>
+      <label class="block text-sm font-semibold text-slate-700">First aid (optional)<textarea name="firstAid" rows="3" maxlength="2000" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
+      <label class="block text-sm font-semibold text-slate-700">Immediate action taken (optional)<textarea name="actionTaken" rows="3" maxlength="2000" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
+      <label class="block text-sm font-semibold text-slate-700">Witnesses (optional)<textarea name="witnesses" rows="3" maxlength="500" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
+      <label class="block text-sm font-semibold text-slate-700">Parent or carer notified<select name="parentNotified" required class="w-full mt-1 px-4 h-12 rounded-2xl bg-card border border-line text-sm"><option value="">Select…</option><option>Yes</option><option>No</option><option>Not applicable</option></select></label>
+      <p id="incidentFormStatus" role="status" class="text-sm text-slate-600"></p>
+    </div>
+    <footer class="flex justify-end gap-2 p-5 bg-card border-t border-line">
+      <button id="cancelIncidentReport" type="button" onclick="this.closest('dialog').close()" class="h-12 px-5 rounded-full text-sm font-bold text-slate-600 hover:bg-dim">Cancel</button>
+      <button id="submitIncidentReportButton" type="submit" class="h-12 px-6 rounded-full bg-brand text-white text-sm font-bold disabled:opacity-50">Submit report</button>
+    </footer>
+  </form>
+</dialog>
 
 <!-- ===================== REPORT A CONCERN MODAL ===================== -->
 <div id="reportModal" onclick="if(event.target===this)closeReportModal()" class="fixed inset-0 z-[100] hidden bg-surface flex items-end sm:items-center justify-center p-0 sm:p-4 opacity-0 transition-opacity">
@@ -1511,20 +1557,21 @@ function toast(msg, type='success'){
 // ---------- Body map SVG (external silhouette from svgsilh) ----------
 const BODY_SVG = `<div class="w-full h-auto block"><img src="https://svgsilh.com/svg/2029276.svg" alt="Body silhouette" class="w-full h-auto block"/></div>`;
 
-function buildBodyMap(container, markers, editable){
+function buildBodyMap(container, markers, editable, notes = $('bodyMapNotes'), maxMarkers = Infinity){
   container.classList.add('body-map-wrap');
-  container.innerHTML = BODY_SVG + '<div id="bmOverlay" class="absolute inset-0"></div>';
-  const overlay = container.querySelector('#bmOverlay');
+  container.innerHTML = BODY_SVG + '<div class="absolute inset-0" data-body-overlay></div>';
+  const overlay = container.querySelector('[data-body-overlay]');
   overlay.innerHTML = '';
   markers.forEach((m,i)=>{
     const dot = document.createElement('button');
     dot.type='button';
     dot.className='body-dot';
-    dot.setAttribute('aria-label', 'Mark '+(i+1));
+    dot.setAttribute('aria-label', (editable ? 'Remove marker ' : 'Marker ')+(i+1));
+    if(!editable) dot.tabIndex = -1;
     dot.dataset.index = i;
     dot.style.left = m.x+'%'; dot.style.top = m.y+'%'; dot.textContent = i+1;
     if(editable){
-      dot.addEventListener('click', (e)=>{ e.stopPropagation(); const idx=Number(dot.dataset.index); markers.splice(idx,1); buildBodyMap(container,markers,true); renderBodyNotes(markers); });
+      dot.addEventListener('click', (e)=>{ e.stopPropagation(); const idx=Number(dot.dataset.index); markers.splice(idx,1); buildBodyMap(container,markers,true,notes,maxMarkers); renderBodyNotes(markers,notes); });
     }
     overlay.appendChild(dot);
   });
@@ -1532,23 +1579,25 @@ function buildBodyMap(container, markers, editable){
     overlay.style.cursor='crosshair';
     overlay.onclick=(e)=>{
       const r=overlay.getBoundingClientRect();
+      if(!r.width || !r.height || markers.length >= maxMarkers) return;
       const x=((e.clientX-r.left)/r.width*100).toFixed(1);
       const y=((e.clientY-r.top)/r.height*100).toFixed(1);
-      markers.push({x:+x,y:+y,note:''}); buildBodyMap(container,markers,true); renderBodyNotes(markers);
+      markers.push({x:+x,y:+y,note:''}); buildBodyMap(container,markers,true,notes,maxMarkers); renderBodyNotes(markers,notes);
     };
   } else {
     overlay.style.cursor='default';
   }
 }
-function renderBodyNotes(markers){
-  const wrap=$('bodyMapNotes'); if(!wrap) return;
+function renderBodyNotes(markers, wrap = $('bodyMapNotes')){
+  if(!wrap) return;
   wrap.innerHTML = markers.map((m,i)=>{
     const view = m.x < 50 ? 'Front' : 'Back';
-    return `<div class="flex items-center gap-2"><span class="w-5 h-5 shrink-0 rounded-full bg-crit text-white text-[10px] font-bold grid place-items-center">${i+1}</span><span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-dim text-slate-500 shrink-0">${view}</span><input value="${esc(m.note)}" oninput="updateBodyNote(${i}, this.value)" placeholder="Describe mark ${i+1}…" class="flex-1 h-9 px-3 rounded-lg bg-card border border-line text-xs font-medium"></div>`;
+    return `<div class="flex items-center gap-2"><span class="w-5 h-5 shrink-0 rounded-full bg-crit text-white text-[10px] font-bold grid place-items-center">${i+1}</span><span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-dim text-slate-500 shrink-0">${view}</span><input value="${esc(m.note)}" data-marker-note="${i}" aria-label="Marker ${i+1} note" ${wrap.id==='incidentBodyNotes' ? 'maxlength="200"' : ''} placeholder="Describe mark ${i+1}…" class="flex-1 h-9 px-3 rounded-lg bg-card border border-line text-xs font-medium"></div>`;
   }).join('');
+  wrap.querySelectorAll('[data-marker-note]').forEach(input => {
+    input.addEventListener('input', () => { markers[Number(input.dataset.markerNote)].note = input.value; });
+  });
 }
-
-function updateBodyNote(i, val){ if(!reportBodyMap || !reportBodyMap[i]) return; reportBodyMap[i].note = val; }
 
 </script>
 <script>
@@ -1657,6 +1706,7 @@ function assigneeNames(){
 const VIEW_META = {
   dashboard:['Dashboard','Campus safeguarding overview'],
   concerns:['Concerns','Triage, manage and track every case'],
+  incidents:['Incidents & accidents','Review submitted reports'],
   archive:['Archive','Resolved cases, kept for the record'],
   students:['Students','Register with vulnerability flags'],
   tasks:['Actions','Outstanding safeguarding actions'],
@@ -1671,6 +1721,11 @@ const VIEW_META = {
 function go(view){
   closeMobileNav(); // no-op if it wasn't open — any navigation should dismiss it
   // Permission checks
+  if(view==='incidents' && !canViewIncidents()){
+    toast('You do not have permission to view incident and accident reports', 'error');
+    return;
+  }
+  if(CURRENT_VIEW==='incidents' && view!=='incidents') clearIncidentReports();
   if(view==='send-report' && !IS_DSL_OR_PRINCIPAL()){
     toast('You do not have permission to view this report');
     go('dashboard');
@@ -1701,6 +1756,7 @@ function go(view){
   $('viewSub').textContent=s;
   window.scrollTo(0,0);
   renderCurrentView();
+  if(view==='incidents') loadIncidentReports();
   icons();
 }
 // Renders whichever view is on screen. Used on navigation and after any data
@@ -2357,6 +2413,152 @@ function populateSelects(){
   if(arcCatFilter) arcCatFilter.innerHTML = '<option value="All">All categories</option>'+Object.keys(CATEGORIES).map(c=>`<option>${c}</option>`).join('');
 }
 
+// ---------- INCIDENT AND ACCIDENT REPORTS ----------
+const INCIDENT_REPORT_DETAILS = {
+  reporter:'Reported by',
+  occurredAt:'Date and time (school local time)',
+  location:'Location',
+  people:'People involved',
+  description:'What happened',
+  injury:'Injury details',
+  firstAid:'First aid',
+  actionTaken:'Immediate action taken',
+  witnesses:'Witnesses',
+  parentNotified:'Parent or carer notified'
+};
+let incidentMarkers = [];
+let incidentSubmissionId = '';
+let incidentListRequest = 0;
+
+function togglePublicReportChoices(show){
+  const button = $('reportTypeButton');
+  const choices = $('reportTypeChoices');
+  const expanded = show ?? choices.classList.contains('hidden');
+  choices.classList.toggle('hidden', !expanded);
+  button.setAttribute('aria-expanded', String(expanded));
+}
+
+function resetIncidentForm(){
+  $('incidentForm').reset();
+  $('incidentFormStatus').textContent = '';
+  $('incidentBodyMap').replaceChildren();
+  $('incidentBodyNotes').replaceChildren();
+  incidentMarkers = [];
+  incidentSubmissionId = '';
+}
+
+function openIncidentReport(){
+  const dialog = $('incidentDialog');
+  if(dialog.open) return;
+  resetIncidentForm();
+  togglePublicReportChoices(false);
+  incidentSubmissionId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2,'0')).join('');
+  $('incidentForm').elements.reporter.value = ME.token ? ME.name : '';
+  buildBodyMap($('incidentBodyMap'), incidentMarkers, true, $('incidentBodyNotes'), 20);
+  dialog.showModal();
+}
+
+$('incidentDialog').addEventListener('cancel', event => {
+  if($('submitIncidentReportButton').disabled) event.preventDefault();
+});
+$('incidentDialog').addEventListener('close', () => {
+  resetIncidentForm();
+  if(!ME.token) $('reportTypeButton').focus();
+});
+
+async function submitIncidentReport(event){
+  event.preventDefault();
+  const button = $('submitIncidentReportButton');
+  if(button.disabled) return;
+  const cancel = $('cancelIncidentReport');
+  const status = $('incidentFormStatus');
+  if(!CAN_USE_APPS_SCRIPT()){
+    status.textContent = 'The reporting service is unavailable. Contact the school office.';
+    return;
+  }
+
+  const payload = Object.fromEntries(new FormData(event.currentTarget));
+  payload.id = incidentSubmissionId;
+  payload.bodyMap = incidentMarkers;
+  button.disabled = cancel.disabled = true;
+  status.textContent = 'Submitting report…';
+  let result;
+  try{
+    result = await scriptCall('publicSubmitIncident', { payload, token:'' });
+  }catch(e){
+    result = { ok:false, error:'Could not confirm submission. Check your connection and retry this form.' };
+  }finally{
+    button.disabled = cancel.disabled = false;
+  }
+  if(!result?.ok){
+    status.textContent = result?.error || 'Could not submit the report. Try again.';
+    return;
+  }
+
+  $('incidentDialog').close();
+  if(ME.token){
+    toast('Incident / accident report submitted');
+    if(CURRENT_VIEW==='incidents') loadIncidentReports();
+  }else{
+    authShowMessage('code', 'Incident / accident report submitted.', 'success');
+  }
+}
+
+function canViewIncidents(){
+  return Boolean(ME.token) && ME.role !== 'SENDCO';
+}
+
+function clearIncidentReports(){
+  incidentListRequest++;
+  $('incidentReportStatus').textContent = '';
+  $('incidentReportList').replaceChildren();
+}
+
+async function loadIncidentReports(){
+  clearIncidentReports();
+  if(!canViewIncidents() || CURRENT_VIEW!=='incidents') return;
+  const request = incidentListRequest;
+  const status = $('incidentReportStatus');
+  const list = $('incidentReportList');
+  status.textContent = 'Loading reports…';
+  let result;
+  try{
+    result = await scriptCall('listIncidentReports');
+  }catch(e){
+    result = { ok:false, error:'Could not load reports. Check your connection and refresh.' };
+  }
+  if(request!==incidentListRequest || !canViewIncidents() || CURRENT_VIEW!=='incidents') return;
+  if(!result?.ok){
+    status.textContent = result?.error || 'Could not load reports.';
+    return;
+  }
+
+  status.textContent = result.data.length ? '' : 'No incident or accident reports yet.';
+  list.innerHTML = result.data.map(report => {
+    const details = Object.entries(INCIDENT_REPORT_DETAILS).map(([key,label]) =>
+      `<div><dt class="text-xs font-bold text-slate-500">${esc(label)}</dt><dd class="whitespace-pre-wrap break-words text-sm text-ink">${esc(key==='occurredAt' ? report[key]?.replace('T',' ') : report[key]) || '—'}</dd></div>`
+    ).join('');
+    return `<details class="rounded-2xl bg-card border border-line p-4">
+      <summary class="cursor-pointer break-words text-sm font-bold text-ink">${esc(report.type)} · ${esc(report.occurredAt?.replace('T',' '))} · ${esc(report.people)}</summary>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2">${details}</dl>
+      ${report.bodyMap?.length ? '<div class="mt-4 space-y-2" data-incident-markers></div>' : ''}
+    </details>`;
+  }).join('');
+
+  [...list.children].forEach((details,index) => {
+    const wrap = details.querySelector('[data-incident-markers]');
+    if(!wrap) return;
+    details.addEventListener('toggle', () => {
+      if(!details.open || wrap.hasChildNodes()) return;
+      const markers = result.data[index].bodyMap;
+      wrap.innerHTML = '<h3 class="text-sm font-bold">Injury locations</h3><div class="relative w-full max-w-[300px]"></div>' +
+        markers.map((mark,i) => `<p class="text-sm break-words">${i+1}. ${esc(mark.note || 'Marked')}</p>`).join('');
+      buildBodyMap(wrap.children[1], markers, false);
+    });
+  });
+}
+
 // ---------- REPORT a concern ----------
 // Fills the Class field once the typed name exactly matches a known student
 // (from a prior case or an admin's CSV import — see importStudentsCSV()).
@@ -2391,6 +2593,7 @@ function openReport(prefillName){
   openModal('reportModal'); icons();
 }
 function openPublicReportFromAuth(){
+  togglePublicReportChoices(false);
   PUBLIC_REPORT_MODE = true;
   const overlay = $('authOverlay');
   if(overlay){
@@ -5832,6 +6035,103 @@ function doGet(e){
   return jsonOut({ ok:false, error:'This API only accepts POST requests.' });
 }
 
+// ── Incident and accident reports ────────────────────────────────────────
+const INCIDENT_SHEET = 'incident_reports';
+const INCIDENT_FIELDS = {
+  occurredAt: ['Date and time', 16, true],
+  location: ['Location', 200, true],
+  people: ['People involved', 500, true],
+  type: ['Report type', 20, true],
+  description: ['What happened', 5000, true],
+  injury: ['Injury details', 2000, false],
+  firstAid: ['First aid', 2000, false],
+  actionTaken: ['Immediate action', 2000, false],
+  witnesses: ['Witnesses', 500, false],
+  parentNotified: ['Parent or carer notified', 20, true],
+  reporter: ['Your name', 200, true]
+};
+const INCIDENT_HEADERS = ['id', 'submittedAt'].concat(Object.keys(INCIDENT_FIELDS), ['bodyMap']);
+
+function publicSubmitIncident(payload){
+  const p = payload || {};
+  if(typeof p.id !== 'string' || !/^[a-f0-9]{32}$/.test(p.id)){
+    return { ok:false, error:'Invalid report reference. Reopen the form and try again.' };
+  }
+  const values = {};
+  for(const key of Object.keys(INCIDENT_FIELDS)){
+    const [label, limit, required] = INCIDENT_FIELDS[key];
+    const value = typeof p[key] === 'string' ? p[key].trim() : '';
+    if(required && !value) return { ok:false, error:label + ' is required.' };
+    if(value.length > limit) return { ok:false, error:label + ' must be at most ' + limit + ' characters.' };
+    values[key] = value;
+  }
+
+  const occurred = new Date(values.occurredAt + ':00Z');
+  if(!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(values.occurredAt) ||
+     !Number.isFinite(occurred.getTime()) || occurred.toISOString().slice(0,16) !== values.occurredAt){
+    return { ok:false, error:'Enter a valid incident date and time.' };
+  }
+  if(!['Incident', 'Accident', 'Near miss'].includes(values.type) ||
+     !['Yes', 'No', 'Not applicable'].includes(values.parentNotified)){
+    return { ok:false, error:'Select a valid report type and parent notification status.' };
+  }
+
+  if(!Array.isArray(p.bodyMap) || p.bodyMap.length > 20){
+    return { ok:false, error:'Add up to 20 injury markers.' };
+  }
+  const marks = [];
+  for(const mark of p.bodyMap){
+    if(!mark || !Number.isFinite(mark.x) || !Number.isFinite(mark.y) ||
+       mark.x < 0 || mark.x > 100 || mark.y < 0 || mark.y > 100 ||
+       typeof mark.note !== 'string' || mark.note.length > 200){
+      return { ok:false, error:'An injury marker is invalid or its note exceeds 200 characters.' };
+    }
+    marks.push({ x:mark.x, y:mark.y, note:mark.note.trim() });
+  }
+
+  return withLock(function(){
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const existing = ss.getSheetByName(INCIDENT_SHEET);
+    const count = existing ? existing.getLastRow() - 1 : 0;
+    if(count > 0 && existing.getRange(2,1,count,1).createTextFinder(p.id).matchEntireCell(true).findNext()){
+      return { ok:true };
+    }
+    if(!checkGlobalRateLimit('public_incident_count', 20, 300)){
+      return { ok:false, error:'Too many reports submitted recently. Please wait a few minutes and retry.' };
+    }
+    const sh = getOrCreateSheet(INCIDENT_SHEET, INCIDENT_HEADERS);
+    // Explicit text format preserves local occurrence times and names. The
+    // apostrophe escapes formula-like values passed to setValues.
+    const fields = Object.keys(INCIDENT_FIELDS).map(key => /^[=+\\-@]/.test(values[key]) ? "'" + values[key] : values[key]);
+    const row = [p.id, new Date().toISOString()].concat(fields, [JSON.stringify(marks)]);
+    sh.getRange(sh.getLastRow()+1,1,1,row.length).setNumberFormat('@').setValues([row]);
+    SpreadsheetApp.flush();
+    return { ok:true };
+  });
+}
+
+function listIncidentReports(user){
+  // Read the current roster so demoting a user to SENDCO or disabling their
+  // account takes effect immediately, even when their session predates it.
+  const currentUser = user.id === '__admin__' ? user : loadUsers().find(u => u.id === user.id && u.active);
+  if(!currentUser || currentUser.role === 'SENDCO' || !VALID_ROLES.includes(currentUser.role)){
+    return { ok:false, error:'You do not have permission to view incident and accident reports.' };
+  }
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(INCIDENT_SHEET);
+  const count = sh ? sh.getLastRow()-1 : 0;
+  if(count <= 0) return { ok:true, data:[] };
+
+  const rows = sh.getRange(2,1,count,INCIDENT_HEADERS.length).getDisplayValues();
+  const data = rows.filter(row => row[0]).reverse().map(row => {
+    const report = {};
+    INCIDENT_HEADERS.forEach((key, index) => {
+      report[key] = key === 'bodyMap' ? parseJsonCell(row[index], []) : row[index];
+    });
+    return report;
+  });
+  return { ok:true, data:data };
+}
+
 function doPost(e){
   try{
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -5840,6 +6140,7 @@ function doPost(e){
 
     if(action === 'login') return jsonOut(rateLimited(p.code, function(){ return loginByCode(p.code); }));
     if(action === 'publicSyncCase') return jsonOut(publicSubmitConcern(p.payload));
+    if(action === 'publicSubmitIncident') return jsonOut(publicSubmitIncident(p.payload));
 
     const session = requireSession(p.token);
     if(!session.ok) return jsonOut(session);
@@ -5851,6 +6152,7 @@ function doPost(e){
       case 'updateOwnProfile': return jsonOut(updateOwnProfile(user, p.firstName, p.lastName));
       case 'getVersion': return jsonOut({ ok:true, version:getDataVersion() });
       case 'getCases': return jsonOut(getCases(user));
+      case 'listIncidentReports': return jsonOut(listIncidentReports(user));
       case 'syncCase': return jsonOut(upsertCaseRecord(p.payload));
       case 'updateStatus': return jsonOut(updateCaseStatus(p.rowId, p.caseId, p.status));
       case 'setCaseRestriction': return jsonOut(setCaseRestrictionAction(user, p.caseId, p.rowId, p.restricted, p.restrictedTo));
@@ -5891,8 +6193,8 @@ function copyScript(){ navigator.clipboard?.writeText(APPSCRIPT).then(()=>toast(
 // string, so codes/tokens never end up in Apps Script logs or browser
 // history), text/plain content-type (keeps this a CORS "simple request" —
 // Apps Script Web Apps can't answer a preflight). ME.token is attached to
-// every call automatically; the 'login' action is the only one the server
-// accepts without a valid session.
+// calls by default. Login and the two public report submissions can run
+// without a session.
 async function scriptCall(action, params={}){
   if(!CAN_USE_APPS_SCRIPT()) throw new Error('Apps Script URL not configured');
   const body = Object.assign({ action, token: ME.token }, params);
@@ -6126,6 +6428,7 @@ function initIdleWatchers(){
 }
 
 function signOut(){
+  clearIncidentReports();
   stopIdleTimer();
   closeMobileNav(); // reset drawer open/scrim state in case it was left open
   if(ME.token && CAN_USE_APPS_SCRIPT()){
@@ -6198,6 +6501,7 @@ function signOut(){
 // but skips the (redundant, already-failed) server logout call and says why.
 function handleSessionExpired(){
   if(!ME.token) return; // already signed out
+  clearIncidentReports();
   stopIdleTimer();
   LS.set('ics_session','');
   LS.set('ics_db','');
@@ -6228,6 +6532,7 @@ function closeMobileNav(){
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeMobileNav(); });
 
 function applyRoleLayout(){
+  document.querySelector('[data-nav="incidents"]').classList.toggle('hidden', !canViewIncidents());
   const teacher=IS_TEACHER();
   const admin=IS_ADMIN();
   const dslOrPrincipal=IS_DSL_OR_PRINCIPAL();
