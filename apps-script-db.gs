@@ -1308,7 +1308,7 @@ const INCIDENT_FIELDS = {
   firstAid: ['First aid', 2000, false],
   actionTaken: ['Immediate action', 2000, false],
   witnesses: ['Witnesses', 500, false],
-  parentNotified: ['Parent or carer notified', 20, true],
+  parentNotified: ['Parent or carer notified', 20, false],
   reporter: ['Your name', 200, true]
 };
 const INCIDENT_HEADERS = ['id', 'submittedAt'].concat(Object.keys(INCIDENT_FIELDS), ['bodyMap']);
@@ -1333,7 +1333,7 @@ function publicSubmitIncident(payload){
     return { ok:false, error:'Enter a valid incident date and time.' };
   }
   if(!['Incident', 'Accident', 'Near miss'].includes(values.type) ||
-     !['Yes', 'No', 'Not applicable'].includes(values.parentNotified)){
+     !['', 'Yes', 'No', 'Not applicable'].includes(values.parentNotified)){
     return { ok:false, error:'Select a valid report type and parent notification status.' };
   }
 

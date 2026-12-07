@@ -75,6 +75,7 @@ tailwind.config = {
   .nav-active{ background:#fff; color:#0a5b53; box-shadow:0 1px 2px rgba(15,27,26,.05); }
   .nav-active .nav-ico{ color:#0d7a6f; }
   .pb-safe{ padding-bottom:max(0px,env(safe-area-inset-bottom)); }
+  #incidentForm [hidden]{ display:none; }
   /* Body map styling */
   .body-map-wrap{ max-width:320px; }
   .body-dot{ position:absolute; width:14px; height:14px; border-radius:9999px; background:#dc2626; color:#fff; display:grid; place-items:center; font-size:10px; font-weight:700; box-shadow:0 4px 10px rgba(15,23,21,0.12); border:2px solid #fff; transform:translate(-50%,-50%); }
@@ -166,13 +167,9 @@ tailwind.config = {
         Need help? Ask your Designated Safeguarding Lead (DSL) for your code
       </p>
 
-      <button id="reportTypeButton" type="button" aria-expanded="false" aria-controls="reportTypeChoices" onclick="togglePublicReportChoices()" class="w-full h-12 rounded-full bg-card border border-line hover:bg-dim text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all">
-        <i data-lucide="shield-plus" class="w-4 h-4"></i>Report a concern without signing in
+      <button id="reportTypeButton" type="button" aria-haspopup="dialog" aria-controls="reportTypeDialog" onclick="$('reportTypeDialog').showModal()" class="w-full h-12 rounded-full bg-card border border-line hover:bg-dim text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all">
+        <i data-lucide="shield-plus" class="w-4 h-4"></i>Report without signing in
       </button>
-      <div id="reportTypeChoices" class="hidden grid gap-2">
-        <button type="button" onclick="openPublicReportFromAuth()" class="w-full px-4 py-3 rounded-2xl bg-brandSoft text-onBrandSoft text-sm font-bold text-left">Safeguarding / SEND concern</button>
-        <button type="button" onclick="openIncidentReport()" class="w-full px-4 py-3 rounded-2xl bg-brandSoft text-onBrandSoft text-sm font-bold text-left">Incident / accident report</button>
-      </div>
     </div>
 
   </div>
@@ -695,30 +692,59 @@ tailwind.config = {
 </main>
 </div>
 
+<dialog id="reportTypeDialog" aria-labelledby="reportTypeTitle" class="w-11/12 max-w-md rounded-4xl bg-surface shadow-lift backdrop:bg-ink/50">
+  <div class="p-5">
+    <div class="mb-4 flex items-center justify-between gap-3">
+      <h2 id="reportTypeTitle" class="font-display font-bold text-ink">What would you like to report?</h2>
+      <button type="button" aria-label="Close report choices" onclick="this.closest('dialog').close()" class="w-10 h-10 shrink-0 rounded-full bg-card border border-line font-bold text-slate-600">×</button>
+    </div>
+    <div class="grid gap-3">
+      <button type="button" onclick="this.closest('dialog').close(); openPublicReportFromAuth()" class="w-full px-4 py-4 rounded-2xl bg-brandSoft text-onBrandSoft text-sm font-bold text-left">Safeguarding / SEND concern</button>
+      <button type="button" onclick="this.closest('dialog').close(); openIncidentReport()" class="w-full px-4 py-4 rounded-2xl bg-brandSoft text-onBrandSoft text-sm font-bold text-left">Incident / accident report</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="incidentDialog" aria-labelledby="incidentFormTitle" class="w-11/12 sm:max-w-3xl max-h-[92vh] overflow-y-auto rounded-4xl bg-surface shadow-lift backdrop:bg-ink/50">
   <form id="incidentForm" onsubmit="submitIncidentReport(event)">
     <header class="p-5 bg-card border-b border-line">
       <h2 id="incidentFormTitle" class="font-display font-bold text-ink">Incident / accident report</h2>
-      <p class="mt-1 text-xs text-slate-500">Fields marked optional can be left blank.</p>
+      <p class="mt-1 text-xs text-slate-500">Choose what happened and add details where needed.</p>
     </header>
     <div class="p-5 space-y-4">
-      <label class="block text-sm font-semibold text-slate-700">Your name<input name="reporter" type="text" required maxlength="200" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm h-12"></label>
-      <label class="block text-sm font-semibold text-slate-700">Report type<select name="type" required class="w-full mt-1 px-4 h-12 rounded-2xl bg-card border border-line text-sm"><option value="">Select…</option><option>Incident</option><option>Accident</option><option>Near miss</option></select></label>
-      <label class="block text-sm font-semibold text-slate-700">Date and time (school local time)<input name="occurredAt" type="datetime-local" required class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm h-12"></label>
-      <label class="block text-sm font-semibold text-slate-700">Location<input name="location" type="text" required maxlength="200" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm h-12"></label>
-      <label class="block text-sm font-semibold text-slate-700">People involved<input name="people" type="text" required maxlength="500" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm h-12"></label>
-      <label class="block text-sm font-semibold text-slate-700">What happened<textarea name="description" rows="3" required maxlength="5000" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
-      <label class="block text-sm font-semibold text-slate-700">Injury details (optional)<textarea name="injury" rows="3" maxlength="2000" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
-      <fieldset class="rounded-2xl border border-line p-4">
-        <legend class="px-2 text-sm font-bold text-ink">Injury locations (optional)</legend>
-        <p class="mb-3 text-xs text-slate-500">Tap the body map to mark an injury. Tap a marker to remove it. You can also describe its location in Injury details.</p>
-        <div class="flex justify-center"><div id="incidentBodyMap" class="relative w-full max-w-[300px] select-none"></div></div>
-        <div id="incidentBodyNotes" class="mt-3 space-y-2"></div>
-      </fieldset>
-      <label class="block text-sm font-semibold text-slate-700">First aid (optional)<textarea name="firstAid" rows="3" maxlength="2000" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
-      <label class="block text-sm font-semibold text-slate-700">Immediate action taken (optional)<textarea name="actionTaken" rows="3" maxlength="2000" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
-      <label class="block text-sm font-semibold text-slate-700">Witnesses (optional)<textarea name="witnesses" rows="3" maxlength="500" class="w-full mt-1 px-4 rounded-2xl bg-card border border-line text-sm py-3"></textarea></label>
-      <label class="block text-sm font-semibold text-slate-700">Parent or carer notified<select name="parentNotified" required class="w-full mt-1 px-4 h-12 rounded-2xl bg-card border border-line text-sm"><option value="">Select…</option><option>Yes</option><option>No</option><option>Not applicable</option></select></label>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="block text-sm font-semibold text-slate-700" >Your name<input name="reporter" type="text" autocomplete="name" maxlength="200" required class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
+        <label class="block text-sm font-semibold text-slate-700" >People involved<input name="people" type="text" maxlength="500" placeholder="Names and class, if known" required class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
+        <label class="block text-sm font-semibold text-slate-700">Location<select name="locationChoice" required data-incident-other class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Select…</option><option>Classroom</option><option>Playground</option><option>Corridor or stairs</option><option>Sports area</option><option>Dining hall</option><option>Toilets</option><option>School entrance</option><option>Off-site / school trip</option><option>Other</option></select></label>
+        <label class="block text-sm font-semibold text-slate-700" hidden>Enter the location<input name="locationOther" type="text" maxlength="200" class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
+        <label class="block text-sm font-semibold text-slate-700" >Date and time (school local time)<input name="occurredAt" type="datetime-local" required class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
+        <label class="block text-sm font-semibold text-slate-700">What happened<select name="eventChoice" required data-incident-other class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Select…</option><option data-type="Accident">Slip, trip or fall</option><option data-type="Accident">Collision or bump</option><option data-type="Accident">Sports or play injury</option><option data-type="Accident">Cut or contact with an object</option><option data-type="Incident">Sudden illness</option><option data-type="Incident">Physical altercation</option><option data-type="Near miss">Unsafe condition / near miss</option><option data-type="Incident">Other</option></select></label>
+        <label class="block text-sm font-semibold text-slate-700">Injury type (optional)<select name="injuryChoice" data-incident-other class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Not recorded</option><option>No injury</option><option>Cut or graze</option><option>Bruise or swelling</option><option>Sprain or strain</option><option>Head injury</option><option>Suspected fracture</option><option>Burn</option><option>Other</option></select></label>
+      </div>
+      <label class="block text-sm font-semibold text-slate-700" ><span>What else should we know? (optional)</span><textarea name="eventDetails" rows="2" maxlength="4700" class="w-full mt-1 px-3 py-2 rounded-xl bg-card border border-line text-sm"></textarea></label>
+      <div id="incidentInjuryDetails" hidden class="space-y-3">
+        <label class="block text-sm font-semibold text-slate-700" ><span>Injury details (optional)</span><textarea name="injuryOther" rows="2" maxlength="1700" class="w-full mt-1 px-3 py-2 rounded-xl bg-card border border-line text-sm"></textarea></label>
+        <details id="incidentMapDetails" class="rounded-2xl border border-line p-3">
+          <summary class="cursor-pointer text-sm font-bold text-ink">Mark an injury on the body map</summary>
+          <p class="mt-2 text-xs text-slate-500">Tap the body map to add a marker. Tap a marker to remove it.</p>
+          <div class="flex justify-center"><div id="incidentBodyMap" class="relative w-full max-w-[300px] select-none"></div></div>
+          <div id="incidentBodyNotes" class="mt-3 space-y-2"></div>
+        </details>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="block text-sm font-semibold text-slate-700">First aid (optional)<select name="firstAidChoice" data-incident-other class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Not recorded</option><option>Not needed</option><option>Cold pack</option><option>Cleaned wound</option><option>Dressing or plaster</option><option>Referred to school nurse</option><option>Other</option></select></label>
+        <label class="block text-sm font-semibold text-slate-700" hidden>Describe first aid<input name="firstAidOther" type="text" maxlength="1700" class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
+        <label class="block text-sm font-semibold text-slate-700">Immediate action (optional)<select name="actionTakenChoice" data-incident-other class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Not recorded</option><option>Monitored</option><option>Returned to class</option><option>Rested with staff</option><option>Moved to safety</option><option>Escalated to a senior staff member</option><option>Emergency services contacted</option><option>Other</option></select></label>
+        <label class="block text-sm font-semibold text-slate-700" hidden>Describe the action<input name="actionTakenOther" type="text" maxlength="1700" class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
+      </div>
+      <details class="rounded-2xl border border-line p-3">
+        <summary class="cursor-pointer text-sm font-bold text-ink">Witnesses, parent notification or report type</summary>
+        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+          <label class="block text-sm font-semibold text-slate-700" >Witnesses (optional)<input name="witnesses" type="text" maxlength="500" class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"></label>
+          <label class="block text-sm font-semibold text-slate-700">Parent or carer notified (optional)<select name="parentNotified" class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Not recorded</option><option>Yes</option><option>No</option><option>Not applicable</option></select></label>
+          <label class="block text-sm font-semibold text-slate-700">Report type<select name="type" class="w-full mt-1 px-3 h-11 rounded-xl bg-card border border-line text-sm"><option value="">Use suggested type</option><option>Incident</option><option>Accident</option><option>Near miss</option></select></label>
+        </div>
+      </details>
       <p id="incidentFormStatus" role="status" class="text-sm text-slate-600"></p>
     </div>
     <footer class="flex justify-end gap-2 p-5 bg-card border-t border-line">
@@ -2430,16 +2456,47 @@ let incidentMarkers = [];
 let incidentSubmissionId = '';
 let incidentListRequest = 0;
 
-function togglePublicReportChoices(show){
-  const button = $('reportTypeButton');
-  const choices = $('reportTypeChoices');
-  const expanded = show ?? choices.classList.contains('hidden');
-  choices.classList.toggle('hidden', !expanded);
-  button.setAttribute('aria-expanded', String(expanded));
+function updateIncidentFormFields(){
+  const fields = $('incidentForm').elements;
+  for(const key of ['location', 'firstAid', 'actionTaken']){
+    const other = fields[key+'Other'];
+    other.required = fields[key+'Choice'].value === 'Other';
+    other.disabled = !other.required;
+    other.closest('label').hidden = other.disabled;
+  }
+  const suggestedType = fields.eventChoice.selectedOptions[0].dataset.type;
+  fields.type.options[0].textContent = suggestedType ? suggestedType + ' (suggested)' : 'Use suggested type';
+  const needsDescription = fields.eventChoice.value === 'Other';
+  fields.eventDetails.required = needsDescription;
+  fields.eventDetails.previousElementSibling.textContent = needsDescription
+    ? 'Describe what happened' : 'What else should we know? (optional)';
+
+  const injury = fields.injuryChoice.value;
+  const hasInjury = Boolean(injury) && injury !== 'No injury';
+  $('incidentInjuryDetails').hidden = !hasInjury;
+  fields.injuryOther.disabled = !hasInjury;
+  fields.injuryOther.required = injury === 'Other';
+  fields.injuryOther.previousElementSibling.textContent = fields.injuryOther.required
+    ? 'Describe the injury' : 'Injury details (optional)';
 }
 
+const incidentForm = $('incidentForm');
+incidentForm.addEventListener('change', event => {
+  if(event.target.matches('select')) updateIncidentFormFields();
+});
+incidentForm.addEventListener('input', event => event.target.setCustomValidity?.(''));
+
+$('incidentMapDetails').addEventListener('toggle', event => {
+  if(event.currentTarget.open && !$('incidentBodyMap').hasChildNodes()){
+    buildBodyMap($('incidentBodyMap'), incidentMarkers, true, $('incidentBodyNotes'), 20);
+  }
+});
+
 function resetIncidentForm(){
-  $('incidentForm').reset();
+  incidentForm.reset();
+  for(const field of incidentForm.elements) field.setCustomValidity?.('');
+  incidentForm.querySelectorAll('details').forEach(section => { section.open = false; });
+  updateIncidentFormFields();
   $('incidentFormStatus').textContent = '';
   $('incidentBodyMap').replaceChildren();
   $('incidentBodyNotes').replaceChildren();
@@ -2451,12 +2508,14 @@ function openIncidentReport(){
   const dialog = $('incidentDialog');
   if(dialog.open) return;
   resetIncidentForm();
-  togglePublicReportChoices(false);
   incidentSubmissionId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
     byte => byte.toString(16).padStart(2,'0')).join('');
-  $('incidentForm').elements.reporter.value = ME.token ? ME.name : '';
-  buildBodyMap($('incidentBodyMap'), incidentMarkers, true, $('incidentBodyNotes'), 20);
+  const now = new Date();
+  const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  incidentForm.elements.occurredAt.value = localTime.toISOString().slice(0,16);
+  incidentForm.elements.reporter.value = ME.token ? ME.name : '';
   dialog.showModal();
+  dialog.scrollTop = 0;
 }
 
 $('incidentDialog').addEventListener('cancel', event => {
@@ -2478,9 +2537,32 @@ async function submitIncidentReport(event){
     return;
   }
 
-  const payload = Object.fromEntries(new FormData(event.currentTarget));
-  payload.id = incidentSubmissionId;
-  payload.bodyMap = incidentMarkers;
+  const fields = event.currentTarget.elements;
+  for(const field of event.currentTarget.querySelectorAll('input:required, textarea:required')){
+    if(!field.disabled && !field.value.trim()){
+      field.setCustomValidity('Please fill in this field.');
+      field.reportValidity();
+      return;
+    }
+  }
+  const data = Object.fromEntries(new FormData(event.currentTarget));
+  const choice = (selected, detail) => selected === 'Other'
+    ? detail.trim() : [selected, detail?.trim()].filter(Boolean).join(' — ');
+  const payload = {
+    id:incidentSubmissionId,
+    reporter:data.reporter,
+    people:data.people,
+    occurredAt:data.occurredAt,
+    location:choice(data.locationChoice, data.locationChoice === 'Other' ? data.locationOther : ''),
+    type:data.type || fields.eventChoice.selectedOptions[0].dataset.type,
+    description:choice(data.eventChoice, data.eventDetails),
+    injury:choice(data.injuryChoice, data.injuryOther),
+    firstAid:choice(data.firstAidChoice, data.firstAidOther),
+    actionTaken:choice(data.actionTakenChoice, data.actionTakenOther),
+    witnesses:data.witnesses,
+    parentNotified:data.parentNotified,
+    bodyMap:$('incidentInjuryDetails').hidden ? [] : incidentMarkers
+  };
   button.disabled = cancel.disabled = true;
   status.textContent = 'Submitting report…';
   let result;
@@ -2593,7 +2675,6 @@ function openReport(prefillName){
   openModal('reportModal'); icons();
 }
 function openPublicReportFromAuth(){
-  togglePublicReportChoices(false);
   PUBLIC_REPORT_MODE = true;
   const overlay = $('authOverlay');
   if(overlay){
@@ -6047,7 +6128,7 @@ const INCIDENT_FIELDS = {
   firstAid: ['First aid', 2000, false],
   actionTaken: ['Immediate action', 2000, false],
   witnesses: ['Witnesses', 500, false],
-  parentNotified: ['Parent or carer notified', 20, true],
+  parentNotified: ['Parent or carer notified', 20, false],
   reporter: ['Your name', 200, true]
 };
 const INCIDENT_HEADERS = ['id', 'submittedAt'].concat(Object.keys(INCIDENT_FIELDS), ['bodyMap']);
@@ -6072,7 +6153,7 @@ function publicSubmitIncident(payload){
     return { ok:false, error:'Enter a valid incident date and time.' };
   }
   if(!['Incident', 'Accident', 'Near miss'].includes(values.type) ||
-     !['Yes', 'No', 'Not applicable'].includes(values.parentNotified)){
+     !['', 'Yes', 'No', 'Not applicable'].includes(values.parentNotified)){
     return { ok:false, error:'Select a valid report type and parent notification status.' };
   }
 
