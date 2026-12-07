@@ -78,15 +78,13 @@ tailwind.config = {
   #incidentPrintReport { display:none; }
   @media print {
     body.printing-incident > :not(#incidentPrintReport) { display:none !important; }
-    body.printing-incident { background:#fff; color:#111; overflow:visible; }
-    body.printing-incident #incidentPrintReport { display:block; font:11pt/1.45 Arial,sans-serif; }
-    #incidentPrintReport h1 { margin-bottom:8pt; font-size:19pt; }
-    #incidentPrintReport h2 { margin-top:14pt; font-size:13pt; }
-    #incidentPrintReport dl > div { margin:8pt 0; }
-    #incidentPrintReport dt { font-weight:bold; break-after:avoid; }
-    #incidentPrintReport dd { white-space:pre-wrap; overflow-wrap:anywhere; }
-    #incidentPrintReport .body-map-wrap { break-inside:avoid; }
+    body.printing-incident { display:block; min-height:0; background:#fff; overflow:visible; }
+    body.printing-incident #incidentPrintReport { display:block; margin:20px; }
+    #incidentPrintReport .report-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+    #incidentPrintReport .body-map-wrap { position:relative; width:260px; break-inside:avoid; }
     #incidentPrintReport .body-dot { print-color-adjust:exact; }
+    #incidentPrintReport thead { display:table-header-group; }
+    #incidentPrintReport tbody th { background:transparent; color:inherit; width:30%; }
   }
   #incidentForm [hidden]{ display:none; }
   /* Body map styling */
@@ -118,6 +116,19 @@ tailwind.config = {
     #authOverlay{ align-items:flex-start; }
     .auth-logo-frame{ width:184px; padding:12px 20px; margin-bottom:16px; border-radius:24px; }
   }
+</style>
+<style id="reportPrintStyles">
+  .printed-report{font:12px/1.45 Arial,sans-serif;color:#0f1b1a}
+  .printed-report h1{font-size:24px;font-weight:bold;margin:0 0 16px;color:#0d7a6f;border-bottom:3px solid #0d7a6f;padding-bottom:10px;overflow-wrap:anywhere}
+  .printed-report h2{color:#0a5b53;margin-top:22px;font-size:15px;font-weight:bold;border-bottom:1px solid #eee;padding-bottom:4px;break-after:avoid}
+  .printed-report .meta{color:#666;font-size:12px;margin-bottom:16px;overflow-wrap:anywhere}
+  .printed-report .meta p{margin:2px 0}
+  .printed-report table{width:100%;border-collapse:collapse;margin-top:8px}
+  .printed-report th,.printed-report td{border:1px solid #ddd;padding:6px 8px;font-size:11px;text-align:left;vertical-align:top}
+  .printed-report th{background:#0d7a6f;color:#fff;print-color-adjust:exact}
+  .printed-report tr:nth-child(even){background:#f9f9f9}
+  .printed-report ul,.printed-report ol{margin:6px 0;padding-left:20px;font-size:12px}
+  .printed-report .footer{margin-top:24px;padding-top:12px;border-top:1px solid #ddd;color:#666;font-size:11px}
 </style>
 </head>
 <body class="min-h-screen flex flex-col md:flex-row">
@@ -731,7 +742,7 @@ tailwind.config = {
 </main>
 </div>
 
-<article id="incidentPrintReport"></article>
+<article id="incidentPrintReport" class="printed-report"></article>
 
 <dialog id="reportTypeDialog" aria-labelledby="reportTypeTitle" class="w-11/12 max-w-md rounded-4xl bg-surface shadow-lift backdrop:bg-ink/50">
   <div class="p-5">
@@ -1461,7 +1472,7 @@ const ALLOWED_ATTACHMENT_MIME = ['application/pdf', 'application/msword', 'appli
 
 // Shared header for every print/PDF export (printChronology, printCaseMeetings,
 // printCase, exportSendReportPDF) — one place to change the school logo.
-const PRINT_LOGO_HTML = '<img src="' + new URL('https://admin.icanskill.com/wp-content/uploads/2024/06/school.svg', document.baseURI).href + '" alt="School logo" style="max-height:50px;margin-bottom:12px;display:block">';
+const PRINT_LOGO_HTML = '<img src="' + new URL('./icons/school-logo.svg', document.baseURI).href + '" alt="I CAN School" style="max-height:50px;margin-bottom:12px;display:block">';
 
 const STRATEGY_GROUPS = [
   { title:'Classroom Environment', items:[
@@ -2715,15 +2726,34 @@ window.addEventListener('afterprint', clearIncidentPrint);
 async function printIncidentReport(report){
   if(!canViewIncidents() || CURRENT_VIEW!=='incidents' || !incidentReports?.includes(report)) return;
   const printArea = $('incidentPrintReport');
-  printArea.innerHTML = `<h1>Incident / accident report</h1>
-    <p>${esc(report.type)} · Reference ${esc(report.id)}</p>
-    <p>Submitted ${esc(report.submittedAt?.replace('T',' ').replace('Z',' UTC'))}</p>
-    <dl>${incidentReportFields(report)}</dl><div></div>`;
-  renderIncidentMarkers(printArea.lastElementChild, report.bodyMap);
+  const value = key => esc(report[key]) || '—';
+  const responses = ['injury','firstAid','actionTaken','witnesses','parentNotified'].map(key =>
+    `<tr><th scope="row">${esc(INCIDENT_REPORT_DETAILS[key])}</th><td class="report-text">${value(key)}</td></tr>`
+  ).join('');
+  printArea.innerHTML = `${PRINT_LOGO_HTML}
+    <h1>Incident / accident report</h1>
+    <div class="meta">
+      <p><strong>${value('type')}</strong> · Reference: ${value('id')}</p>
+      <p>People involved: ${value('people')} · Location: ${value('location')}</p>
+      <p>Incident date and time: ${esc(report.occurredAt?.replace('T',' ')) || '—'} (school local time)</p>
+      <p>Reported by: ${value('reporter')} · Submitted: ${esc(report.submittedAt?.replace('T',' ').replace('Z',' UTC')) || '—'}</p>
+      <p>Prepared by: ${esc(ME.name)} (${esc(roleLabel(ME.role))}) · Generated: ${new Date().toLocaleString()}</p>
+    </div>
+    <h2>What happened</h2>
+    <p class="report-text">${value('description')}</p>
+    <h2>Injury and response</h2>
+    <table><thead><tr><th scope="col">Field</th><th scope="col">Details</th></tr></thead><tbody>${responses}</tbody></table>
+    <div data-print-injury-map></div>
+    <div class="footer"><p>This report is confidential and intended for authorised school staff only.</p>
+      <p>Generated by I CAN School Safeguarding Platform</p></div>`;
+  renderIncidentMarkers(printArea.querySelector('[data-print-injury-map]'), report.bodyMap);
   const heading = printArea.firstElementChild;
-  const image = printArea.querySelector('img');
-  if(image?.decode){
-    await Promise.race([image.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1200))]);
+  const images = [...printArea.querySelectorAll('img')].filter(image => typeof image.decode === 'function');
+  if(images.length){
+    await Promise.race([
+      Promise.allSettled(images.map(image => image.decode())),
+      new Promise(resolve => setTimeout(resolve, 1200))
+    ]);
   }
   if(printArea.firstElementChild !== heading || !canViewIncidents()) return;
   document.body.classList.add('printing-incident');
@@ -3823,22 +3853,13 @@ function printCase(){
     </div>`).join('');
   const html = `<!doctype html><html><head><title>Case summary - ${esc(c.studentName)}</title>
     <style>
-      body{font-family:Arial,sans-serif;margin:20px;color:#0f1b1a}
-      h1{color:#0d7a6f;border-bottom:3px solid #0d7a6f;padding-bottom:10px}
-      h2{color:#0a5b53;margin-top:22px;font-size:15px;border-bottom:1px solid #eee;padding-bottom:4px}
-      .meta{color:#666;font-size:12px;margin-bottom:16px}
-      .meta p{margin:2px 0}
-      table{width:100%;border-collapse:collapse;margin-top:8px}
-      th,td{border:1px solid #ddd;padding:6px 8px;font-size:11px;text-align:left;vertical-align:top}
-      th{background:#0d7a6f;color:#fff}
-      tr:nth-child(even){background:#f9f9f9}
-      ul{margin:6px 0;padding-left:20px;font-size:12px}
+      ${$('reportPrintStyles').textContent}
+      body{margin:20px}
       .entry{border:1px solid #ddd;border-radius:8px;padding:10px;margin-bottom:10px}
       .entry h3{margin:0 0 4px 0;font-size:13px;color:#0a5b53}
       .entry .meta{margin:0 0 6px 0}
       .entry p{margin:0;font-size:12px;white-space:pre-wrap}
-      .footer{margin-top:24px;padding-top:12px;border-top:1px solid #ddd;color:#666;font-size:11px}
-    </style></head><body>
+    </style></head><body class="printed-report">
     ${PRINT_LOGO_HTML}
     <h1>Case summary — ${esc(c.studentName)}</h1>
     <div class="meta">
