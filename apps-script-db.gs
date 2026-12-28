@@ -15,6 +15,7 @@ const SHEET_SEND_REPORTS = 'send_reports';
 const SHEET_SEND_CASES = 'send_cases';
 const SHEET_STUDENTS = 'students';
 const SHEET_FAMILIES = 'families';
+const DEFAULT_BEHAVIOUR_SPREADSHEET_ID = '17GTqzvpNpoZqwBQae97mUu2_7joOAeEk04vxpkZaIPs';
 
 // Roles that may edit the whole-school SEND report figures / whole-school
 // dashboard. Kept in sync with index.html's IS_DSL_OR_PRINCIPAL.
@@ -1647,8 +1648,8 @@ function behaviourAction(user,p){
   if(!isReportRole(user.role)) return {ok:false,error:'Access denied'};
   if(user.id!=='__admin__' && !loadUsers().some(u=>u.id===user.id && u.active && u.role===user.role))
     return {ok:false,error:'Account changed. Sign in again.'};
-  const sourceId=PropertiesService.getScriptProperties().getProperty('BEHAVIOUR_SPREADSHEET_ID');
-  if(!sourceId) return {ok:false,error:'Set BEHAVIOUR_SPREADSHEET_ID in Apps Script properties.'};
+  const sourceId = norm(PropertiesService.getScriptProperties().getProperty('BEHAVIOUR_SPREADSHEET_ID'))
+    || DEFAULT_BEHAVIOUR_SPREADSHEET_ID;
   const source=SpreadsheetApp.openById(sourceId);
   if(source.getId()===SpreadsheetApp.getActiveSpreadsheet().getId())
     return {ok:false,error:'Select the separate behaviour workbook.'};

@@ -18,11 +18,17 @@ const names=tab('Student names',[[],['Student One','same','Student A']]);
 const tabs=[raw,routed,names];
 const source={getId:()=>1,getSheets:()=>tabs,getSheetByName:n=>tabs.find(t=>t.getName()===n)};
 const user={id:'u',role:'Lead DSL',firstName:'Test',lastName:'Lead'};
-Object.assign(env,{loadUsers:()=>[{...user,active:true}],PropertiesService:{getScriptProperties:()=>({getProperty:()=>1})},
-  SpreadsheetApp:{openById:()=>source,getActiveSpreadsheet:()=>({getId:()=>2})},
+let override=null, openedId;
+Object.assign(env,{loadUsers:()=>[{...user,active:true}],PropertiesService:{getScriptProperties:()=>({getProperty:()=>override})},
+  SpreadsheetApp:{openById:id=>{openedId=id;return source;},getActiveSpreadsheet:()=>({getId:()=>2})},
   getOrCreateSheet:()=>({...tab('ledger',ledger),appendRow:row=>ledger.push(row)}),
   withLock:f=>f(),loadStudentMetaMap:()=>({s1:{}}),getSendCasesFresh:()=>({data:[{studentId:"s1",status:"Active"}]}),getCases:()=>({data:[]}),bumpDataVersion:()=>{}});
 const read=()=>env.behaviourAction(user,{action:'getBehaviour'}).data;
+read();
+assert.equal(openedId,'17GTqzvpNpoZqwBQae97mUu2_7joOAeEk04vxpkZaIPs');
+override='alternate-workbook';
+read();
+assert.equal(openedId,override);
 assert.equal(env.behaviourAction({...user,role:'Teacher'},{action:'getBehaviour'}).ok,false);
 assert.equal(env.behaviourAction({...user,role:'Teacher'},{action:'reviewBehaviour'}).ok,false);
 const rows=read();
