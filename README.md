@@ -98,3 +98,18 @@ _config.yml            GitHub Pages config — excludes backend source from the 
 TESTING_CHECKLIST.md   manual QA checklist
 .gitignore             keeps secrets and local artifacts out of git
 ```
+
+## Behaviour dashboard
+
+The safeguarding backend reads the separate Behaviour & Incident Dashboard spreadsheet on login, full sync and **Refresh behaviour**. The original form, routing formulas, name rules and activity tabs stay under the control of the original project. No additional web app endpoint is required.
+
+### Deployment
+
+1. In the **safeguarding** Apps Script project, set the script property `BEHAVIOUR_SPREADSHEET_ID` to the `SPREADSHEET_ID` value from the supplied behaviour script. Use the workbook ID, not the Apps Script project ID. The account running the safeguarding deployment needs read access to that workbook. Keep both workbooks private.
+2. Match the safeguarding project's time zone to the source project for date parsing and incident keys. Update the safeguarding code from `apps-script-db.gs`, approve spreadsheet access if prompted, and deploy a new version of the existing safeguarding web app. Publish the updated static frontend and service worker. Leave the behaviour project unchanged.
+3. Sign in as Lead DSL, Deputy DSL or Principal. Compare totals and a sample of routed incidents, name corrections and follow-ups with the source. Check the Unrouted filter. Other roles, including Teacher, have no access to this module. This does not change access to the original form or workbook.
+4. Open an incident, check the reported name, grade and source, then confirm a student from the register. Leave uncertain matches unlinked. Verify the profile, Full Chronology, print and CSV with a test student before wider use. Test Monitoring, Closed and Remove incorrect link. Check that a teacher cannot open the module or see its history.
+
+Only confirmed links and decisions are written to the safeguarding workbook, in the automatically created `behaviour_events` sheet. The original composite incident key includes timestamp, typed name, date and incident types. Editing these in the source can require a fresh link. Previous decisions remain in the ledger. Changes or deletions in the source affect the next refresh. Behaviour history is a live view, not an independent archive. Existing student IDs are reused, including legacy name-derived IDs. Resolve duplicate identities before linking. Student merges reassign behaviour links and are disabled for teachers.
+
+Review prompts cover red cards, injury or medical attention, visible open concerns, and the most recent of three or more linked incidents within a rolling seven days. The counts reflect incidents, not distinct children. Monitoring and Closed remove an incident from Needs review. No prompt creates a case, sends a notification or changes a risk rating. Use the usual urgent reporting process independently of this dashboard.

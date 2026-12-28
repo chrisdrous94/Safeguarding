@@ -192,6 +192,7 @@ tailwind.config = {
     <button data-nav="dashboard" class="nav-btn nav-active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600"><i data-lucide="layout-dashboard" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Dashboard</button>
     <button data-nav="concerns" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><span class="flex items-center gap-3"><i data-lucide="folder-open" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Concerns</span><span id="navConcernCount" class="text-[10px] font-bold bg-dim text-slate-500 px-2 py-0.5 rounded-full">0</span></button>
     <button data-nav="archive" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="archive" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Archive</button>
+    <button data-nav="behaviour" class="hidden nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="activity" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Behaviour</button>
     <button data-nav="students" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="users-round" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Students</button>
     <button data-nav="families" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="git-branch" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Families</button>
     <button data-nav="tasks" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><span class="flex items-center gap-3"><i data-lucide="list-checks" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Actions</span><span id="navTaskCount" class="text-[10px] font-bold bg-medSoft text-med px-2 py-0.5 rounded-full hidden">0</span></button>
@@ -241,6 +242,7 @@ tailwind.config = {
 <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 py-6 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
 <!-- ===================== DASHBOARD ===================== -->
 <section data-view="dashboard" class="fade space-y-5">
+  <button id="bhHome" class="hidden text-sm font-bold text-brand" onclick="showBehaviour()"></button>
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
     <div class="bg-card rounded-3xl border border-line shadow-soft p-4 sm:p-5">
       <div class="flex items-center justify-between mb-2"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Open concerns</span><i data-lucide="folder-open" class="w-4 h-4 text-brand"></i></div>
@@ -343,6 +345,22 @@ tailwind.config = {
 </section>
 
 <!-- ===================== STUDENTS ===================== -->
+<section data-view="behaviour" class="hidden fade space-y-4">
+  <div class="flex flex-wrap gap-3 items-center">
+    <strong id="bhMessage" role="status" class="text-sm text-slate-500"></strong>
+    <button class="rounded-xl bg-brand text-white px-4 py-2 font-bold text-sm" onclick="loadBehaviour()">Refresh behaviour</button>
+    <button onclick="resetBehaviourFilters()" class="text-sm font-bold text-brand">Clear filters</button>
+  </div>
+  <div id="bhFilters" class="flex flex-wrap gap-2 text-sm" onchange="renderBehaviour()">
+    <input id="bhQuery" aria-label="Search behaviour" placeholder="Student, grade, location or type" class="rounded-xl bg-card border border-line p-3" oninput="renderBehaviour()">
+    <select id="bhPhase" aria-label="Phase" class="rounded-xl bg-card border border-line p-3"><option value="">All phases</option><option>Primary</option><option>Secondary</option><option>Unrouted</option></select>
+    <select id="bhGroup" aria-label="Incident filter" class="rounded-xl bg-card border border-line p-3"><option value="">All incidents</option><option>Needs review</option><option>Unlinked</option><option>Monitoring</option><option>Closed</option><option>Injury</option><option>Red</option><option>Orange</option><option>Yellow</option></select>
+    <label>From <input type="date" id="bhFrom" class="rounded-xl bg-card border border-line p-2"></label>
+    <label>To <input type="date" id="bhTo" class="rounded-xl bg-card border border-line p-2"></label>
+  </div>
+  <div id="bhResults" class="space-y-4"></div>
+</section>
+
 <section data-view="students" class="hidden fade space-y-4">
   <div class="bg-card rounded-4xl border border-line shadow-soft p-4 sm:p-5 flex flex-col sm:flex-row gap-3">
     <div class="relative flex-1">
@@ -657,6 +675,7 @@ tailwind.config = {
         <option value="agency">Agency referral</option>
         <option value="assignee">Reassigned</option>
         <option value="action">Action</option>
+        <option id="bhType" class="hidden" value="behaviour">Behaviour</option>
         <option value="bodymap">Body map</option>
         <option value="send">SEND update</option>
       </select>
@@ -958,6 +977,7 @@ tailwind.config = {
             <button onclick="openChronology(activeStudentId)" class="h-9 px-3.5 rounded-full bg-dim hover:bg-line text-slate-600 text-xs font-bold flex items-center gap-1.5"><i data-lucide="scroll-text" class="w-3.5 h-3.5"></i>Full chronology</button>
           </div>
         </div>
+        <div id="bhProfile"></div>
         <div id="stuTimeline" class="relative timeline pl-8 space-y-5"></div>
       </div>
     </div>
@@ -1658,6 +1678,7 @@ const VIEW_META = {
   dashboard:['Dashboard','Campus safeguarding overview'],
   concerns:['Concerns','Triage, manage and track every case'],
   archive:['Archive','Resolved cases, kept for the record'],
+  behaviour:['Behaviour','Incidents, patterns and safeguarding reviews'],
   students:['Students','Register with vulnerability flags'],
   tasks:['Actions','Outstanding safeguarding actions'],
   analytics:['Analytics','Trends, patterns and accountability'],
@@ -1669,6 +1690,7 @@ const VIEW_META = {
   families:['Families','Siblings grouped together with a combined risk picture']
 };
 function go(view){
+  if(view==='behaviour' && !IS_DSL_OR_PRINCIPAL()) return go('dashboard');
   closeMobileNav(); // no-op if it wasn't open — any navigation should dismiss it
   // Permission checks
   if(view==='send-report' && !IS_DSL_OR_PRINCIPAL()){
@@ -1710,6 +1732,7 @@ function go(view){
 function renderCurrentView(){
   const view = CURRENT_VIEW;
   if(view==='dashboard') renderDashboard();
+  else if(view==='behaviour') renderBehaviour();
   else if(view==='analytics') renderAnalytics();
   else if(view==='audit') renderAudit();
   else if(view==='students') renderStudents();
@@ -1753,6 +1776,7 @@ async function saveSettings(){
   }
 
   ME.name = newName;
+  if(newRole!==ME.role || SCRIPT_URL!==$('setUrl').value.trim() || SOURCE!=='live') clearBehaviour();
   ME.role = newRole;
   SCRIPT_URL=$('setUrl').value.trim();
   LS.set('ics_source',SOURCE); LS.set('ics_url',SCRIPT_URL);
@@ -1885,7 +1909,7 @@ async function performSyncData(){
       };
     });
     rebuildStudentsFromCases();
-    await Promise.all([loadStudentMeta(), loadRoleLabels()]);
+    await Promise.all([loadStudentMeta(), loadRoleLabels(), loadBehaviour()]);
     if(typeof data.version === 'number') DATA_VERSION = data.version;
     persist();
     renderAll(); toast('Synced with Google Sheet');
@@ -1979,6 +2003,7 @@ function updateCounts(){
 
 // ---------- DASHBOARD ----------
 function renderDashboard(){
+  renderBehaviour();
   const cs=visibleCases(); const open=cs.filter(isOpen);
   const risky=open.filter(c=>c.risk==='High'||c.risk==='Critical');
   const overdue=allActions().filter(a=>!a.done && a.due && new Date(a.due)<today());
@@ -3081,6 +3106,7 @@ function deleteCase(){ const c=DB.cases.find(x=>x.id===activeCaseId); if(!confir
 
 // ---------- STUDENT 360 ----------
 function openStudent(id){
+  renderBehaviourProfile(id);
   activeStudentId=id; const s=studentById(id); if(!s) return;
   closeModal('caseModal');
   const cs=casesForStudent(id); const open=cs.filter(isOpen).length; const r=studentRisk(id);
@@ -3160,10 +3186,155 @@ function renderStudentMeetings(s){
 // child's full safeguarding picture, not just the cases they personally logged.
 // Known limitation: actions and body-map marks have no per-entry timestamp in
 // the current data model, so they're anchored to their case's logged date.
-const CHRONOLOGY_TYPE_LABELS = { concern:'Concern', note:'Note', status:'Status change', agency:'Agency referral', assignee:'Reassigned', action:'Action', bodymap:'Body map', send:'SEND update' };
+let behaviourRows=[], behaviourSeq=0, behaviourStudent='', behaviourBusy=false;
+function clearBehaviour(){
+  behaviourSeq++;
+  behaviourRows=[];
+  behaviourBusy=false;
+  behaviourStudent='';
+  for(const id of ['bhResults','bhHome','bhProfile','bhMessage','chrList']) $(id).replaceChildren();
+  $('bhFilters').querySelectorAll('input,select').forEach(el=>el.value='');
+}
+function resetBehaviourFilters(studentId='',group=''){
+  $('bhFilters').querySelectorAll('input,select').forEach(el=>el.value='');
+  $('bhGroup').value=group;
+  behaviourStudent=studentId;
+  renderBehaviour();
+}
+function showBehaviour(id='',group=''){
+  if(!IS_DSL_OR_PRINCIPAL()) return;
+  closeModal('studentModal');
+  resetBehaviourFilters(id,group);
+  go('behaviour');
+}
+async function loadBehaviour(change){
+  if(!IS_DSL_OR_PRINCIPAL()) return;
+  if(behaviourBusy){ if(change) toast('Refresh in progress. Please retry.'); return; }
+  if(!ME.token || !CAN_USE_APPS_SCRIPT()){
+    $('bhMessage').textContent='Connect to the live backend to load incidents.';
+    return;
+  }
+  const seq=++behaviourSeq, token=ME.token;
+  behaviourBusy=true;
+  $('bhMessage').textContent=change?'Saving decision...':'Loading incidents...';
+  try{
+    const res=await scriptCall(change?'reviewBehaviour':'getBehaviour',change||{});
+    if(seq!==behaviourSeq || token!==ME.token || !IS_DSL_OR_PRINCIPAL()) return;
+    if(!res.ok || !Array.isArray(res.data)) throw new Error(res.error||'Behaviour unavailable');
+    behaviourRows=res.data.sort((a,b)=>b.occurredMs-a.occurredMs);
+    $('bhMessage').textContent='Updated '+new Date(res.generatedAt).toLocaleString();
+    if(change) toast('Decision recorded');
+  }catch(e){
+    if(seq!==behaviourSeq) return;
+    behaviourRows=[];
+    $('bhMessage').textContent='Behaviour unavailable. '+e.message;
+  }finally{
+    if(seq===behaviourSeq){
+      behaviourBusy=false;
+      renderBehaviour();
+      renderBehaviourProfile(activeStudentId);
+      if(CURRENT_VIEW==='chronology') renderChronology();
+    }
+  }
+}
+function behaviourSignals(){
+  const open=new Set(visibleCases().filter(isOpen).map(c=>c.studentId));
+  const recent=new Map(), latest=new Map();
+  const now=Date.now();
+  for(const r of behaviourRows){
+    if(!r.studentId || (r.occurredMs??r.dateMs)>now || now-(r.occurredMs??r.dateMs)>=7*86400000) continue;
+    recent.set(r.studentId,(recent.get(r.studentId)||0)+1);
+    if(!latest.has(r.studentId)) latest.set(r.studentId,r);
+  }
+  return behaviourRows.map((r,i)=>{
+    const reasons=[];
+    if(r.card==='Red') reasons.push('Red card');
+    if(r.injury || r.medical) reasons.push('Injury or medical attention');
+    if(r.studentId && open.has(r.studentId)) reasons.push('Open concern');
+    if(latest.get(r.studentId)===r && recent.get(r.studentId)>=3) reasons.push(recent.get(r.studentId)+' incidents in 7 days');
+    return {r,i,reasons,pending:reasons.length>0 && !['Closed','Monitoring'].includes(r.status)};
+  });
+}
+function behaviourBars(title,items,trend=false){
+  const counts=new Map();
+  items.forEach(x=>counts.set(x,(counts.get(x)||0)+1));
+  const top=trend?[...counts].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,5):[...counts].sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const max=Math.max(1,...top.map(x=>x[1]));
+  return `<div class="bg-card rounded-2xl border border-line p-4 space-y-2"><h3 class="font-bold">${title}</h3>${top.map(([label,n])=>`
+    <div class="text-xs"><div class="flex justify-between gap-2"><span>${esc(label)}</span><b>${n}</b></div>
+    <div class="bg-dim rounded-full mt-1"><div class="bg-brand rounded-full h-2" style="width:${100*n/max}%"></div></div></div>`).join('')}</div>`;
+}
+function renderBehaviour(limit=40){
+  if(!IS_DSL_OR_PRINCIPAL()) return;
+  const all=behaviourSignals();
+  $('bhHome').textContent=$('bhMessage').textContent.startsWith('Updated')?
+    `Behaviour  /  ${all.filter(x=>x.pending).length} need review  /  ${all.filter(x=>!x.r.studentId).length} unlinked`:'Behaviour  /  '+$('bhMessage').textContent;
+  if(CURRENT_VIEW!=='behaviour'){ $('bhResults').replaceChildren(); return; }
+  const q=$('bhQuery').value.trim().toLowerCase(), phase=$('bhPhase').value, group=$('bhGroup').value;
+  const from=$('bhFrom').value,to=$('bhTo').value;
+  const rows=all.filter(({r,pending})=>
+    (!behaviourStudent || r.studentId===behaviourStudent) && (!phase||r.phase===phase) &&
+    (!from||r.date>=from) && (!to||r.date<=to) &&
+    (!group || group===r.card || group===r.status || (group==='Injury' && (r.injury||r.medical)) || (group==='Needs review' && pending)) &&
+    (!q || [r.student,r.reportedAs,r.grade,r.location,...r.types].join(' ').toLowerCase().includes(q)));
+  const summary=[['Incidents',rows.length,''],['Needs review',rows.filter(x=>x.pending).length,'Needs review'],['Unlinked',rows.filter(x=>!x.r.studentId).length,'Unlinked'],['Monitoring',rows.filter(x=>x.r.status==='Monitoring').length,'Monitoring']];
+  $('bhResults').innerHTML=(behaviourStudent?`<b>Student filter &middot; ${esc(studentById(behaviourStudent)?.name||behaviourStudent)}</b>`:'')+
+    `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${summary.map(([label,n,g])=>`<button class="text-left rounded-2xl p-4 bg-card border border-line" onclick="$('bhGroup').value='${g}';renderBehaviour()"><div class="text-xs font-bold text-slate-500">${label}</div><strong class="text-2xl text-brand">${n}</strong></button>`).join('')}</div>
+    <p class="text-xs text-slate-500">Review prompts use the full history and visible open concerns. They never change safeguarding risk. Report urgent concerns directly.</p>`+
+    (rows.length?`<div class="grid md:grid-cols-2 gap-3">${behaviourBars("Latest months with incidents",rows.map(x=>x.r.date.slice(0,7)),true)}${behaviourBars('Incident types',rows.flatMap(x=>x.r.types))}${behaviourBars('Locations',rows.map(x=>x.r.location))}${behaviourBars('Cards',rows.map(x=>x.r.card))}</div>`:
+      '<p class="text-sm">No incidents to display.</p>')+
+    rows.slice(0,limit).map(({r,i,reasons})=>`<details class="bg-card border border-line rounded-2xl p-4 text-sm" ontoggle="if(this.open) behaviourDetail(${i},this.lastElementChild)">
+      <summary class="cursor-pointer"><strong>${esc(r.student)}</strong> &middot; ${esc(r.phase)} / ${esc(r.grade)} &middot; ${esc(r.date)} ${esc(r.timeLabel)}
+      <span class="font-bold text-brand">${esc(r.status)}</span>
+      <div class="mt-1">${esc(r.types.join(', '))} &middot; ${esc(r.location)} &middot; Card: ${esc(r.card)}</div>
+      <div class="font-semibold text-amber-700">${esc(reasons.join(' / '))}</div></summary><div class="space-y-3 mt-4"></div></details>`).join('')+
+    (rows.length>limit?`<button class="font-bold text-brand" onclick="renderBehaviour(${limit+40})">Show more</button>`:'');
+}
+function behaviourDetail(i,el){
+  if(!IS_DSL_OR_PRINCIPAL() || !el.isConnected) return;
+  const r=behaviourRows[i], s=studentById(r.studentId);
+  const family=s?.familyId?familyNameById(s.familyId):'';
+  const actions=s?casesForStudent(s.id).flatMap(c=>c.actions||[]).filter(a=>!a.done).length:0;
+  const options=()=>DB.students.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(st=>
+    `<option value="${esc(st.id)}">${esc([st.name,st.year,st.form,st.id].filter(Boolean).join(' / '))}</option>`).join('');
+  el.innerHTML=`<p>Reported as ${esc(r.reportedAs)} by ${esc(r.teacher)} &middot; ${esc(r.sheet)}</p>
+    <p class="whitespace-pre-wrap">${esc(r.description)}</p><p>Measures: ${esc(r.measures.join(', '))} &middot; Injury: ${esc(r.injuryLabel)}</p><p>${esc(r.extra)}</p>
+    ${r.activity.map(a=>`<p>${esc(a.author)} &middot; ${esc(a.action||a.kind)} &middot; ${esc(a.text)}</p>`).join('')}
+    ${r.reviews.map(a=>`<p>${esc(fmtDate(a.time))} &middot; ${esc(a.by)} &middot; ${esc(a.status)} ${esc(a.note)}</p>`).join('')}
+    ${s?`<button class="font-bold text-brand" onclick="openStudent(behaviourRows[${i}].studentId)">Open ${esc(s.name)} / ${casesForStudent(s.id).filter(isOpen).length} open concerns / ${actions} outstanding actions</button><p>${esc([family && "Family: "+family,r.sendStatus && "SEND: "+r.sendStatus].filter(Boolean).join(" / "))}</p>`:''}
+    <form class="flex flex-wrap gap-2" onsubmit="submitBehaviour(event,${i})">
+    ${r.studentId?`<select class="rounded-xl p-2 bg-dim" name="decision" aria-label="Review outcome"><option>Monitoring</option><option>Closed</option><option value="Unlinked">Remove incorrect link</option></select>
+    <input required maxlength="2000" name="reason" placeholder="Decision and follow-up" class="rounded-xl border border-line bg-card p-2">`:
+    `<select required class="rounded-xl p-2 bg-dim w-full" name="student"><option value="">Verify identity and select a student...</option>${options()}</select>`}
+    <button class="bg-brand text-white rounded-xl px-4 py-2 font-bold">${r.studentId?'Record decision':'Confirm student link'}</button></form>`;
+}
+function submitBehaviour(event,i){
+  event.preventDefault();
+  const r=behaviourRows[i], fields=new FormData(event.target);
+  loadBehaviour({key:r.key,studentId:r.studentId||fields.get('student'),status:fields.get('decision')||'Linked',note:fields.get('reason')||'',previous:r.previous});
+}
+function renderBehaviourProfile(id){
+  const el=$('bhProfile');
+  el.replaceChildren();
+  if(!id || !IS_DSL_OR_PRINCIPAL()) return;
+  const n=behaviourRows.filter(r=>r.studentId===id).length;
+  el.innerHTML=`<button class="text-brand font-bold text-sm mb-3" onclick="showBehaviour(activeStudentId)">Behaviour / ${$('bhMessage').textContent.startsWith('Updated')?n+' linked incidents':'Check availability'}</button>`;
+}
+function behaviourChronology(studentId){
+  if(!studentId || !IS_DSL_OR_PRINCIPAL()) return [];
+  return behaviourRows.filter(r=>r.studentId===studentId).flatMap(r=>{
+    const base={type:'behaviour',category:r.types.join(', '),status:r.status};
+    return [{...base,time:new Date(r.occurredMs??r.dateMs).toISOString(),who:r.teacher,text:[r.location,r.card+' card',r.description,...r.measures,r.extra,r.injuryLabel].filter(Boolean).join(' / ')},
+      ...r.activity.filter(a=>a.at).map(a=>({...base,time:new Date(a.at).toISOString(),who:a.author,text:[a.kind,a.action,a.text].filter(Boolean).join(' / ')})),
+      ...r.reviews.map(a=>({...base,time:a.time,who:a.by,text:a.status+' '+a.note}))];
+  });
+}
+
+
+const CHRONOLOGY_TYPE_LABELS = { behaviour:'Behaviour', concern:'Concern', note:'Note', status:'Status change', agency:'Agency referral', assignee:'Reassigned', action:'Action', bodymap:'Body map', send:'SEND update' };
 function chronologyTypeLabel(t){ return CHRONOLOGY_TYPE_LABELS[t] || 'Update'; }
 function buildChronologyEvents(studentId){
-  const ev = [];
+  const ev = behaviourChronology(studentId);
   casesForStudent(studentId).forEach(c=>{
     ev.push({ time:c.date, type:'concern', text:`${c.category}${c.subcategory?' · '+c.subcategory:''}${c.description?' — '+c.description:''}`, who:c.reporter, caseId:c.id, category:c.category, risk:c.risk, status:c.status });
     (c.timeline||[]).forEach(t=>{
@@ -3211,6 +3382,7 @@ function renderChronology(){
   $('chrCount').textContent = `${ev.length} entr${ev.length!==1?'ies':'y'}`;
   const icoMap = { concern:'shield-plus', note:'message-square', status:'refresh-cw', agency:'git-merge', assignee:'user-check', action:'list-checks', bodymap:'scan-line', send:'clipboard-list' };
   $('chrList').innerHTML = ev.length ? ev.map(e=>{
+    if(e.type==='behaviour') return `<button onclick="showBehaviour(activeStudentId)" class="w-full text-left bg-card rounded-xl border border-line p-3"><strong class="text-brand text-sm">Behaviour / ${esc(e.category)}</strong><div class="text-xs">${fmtDate(e.time)} &middot; ${esc(e.who)} &middot; ${esc(e.status)}</div><p class="text-sm">${esc(e.text)}</p></button>`;
     const sr = safeRisk(e.risk);
     return `<div class="relative"><span class="absolute -left-[26px] top-0.5 w-7 h-7 -ml-2 rounded-full bg-${RISK[sr].soft} grid place-items-center"><i data-lucide="${icoMap[e.type]||'dot'}" class="w-3.5 h-3.5 text-${RISK[sr].color}"></i></span>
       <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1.5 flex-wrap">${fmtDate(e.time)} · ${esc(e.who||'—')}<span class="px-1.5 py-0.5 rounded bg-dim text-slate-500 normal-case font-semibold">${esc(chronologyTypeLabel(e.type))}</span></div>
@@ -3225,7 +3397,7 @@ function exportChronologyCSV(){
   const s = studentById(activeStudentId); if(!s) return;
   const rows = [['Date','Type','Category','Risk','Status','Recorded by','Details']];
   filteredChronologyEvents().forEach(e=> rows.push([fmtDate(e.time), chronologyTypeLabel(e.type), e.category||'', e.risk||'', e.status||'', e.who||'', (e.text||'').replace(/\s+/g,' ')]));
-  downloadCSV(rows, `chronology-${s.name.replace(/\W+/g,'-')}-${new Date().toISOString().slice(0,10)}.csv`);
+  downloadCSV(rows.map(row=>row.map(v=>/^[\s]*[=+@-]/.test(String(v))?"'"+v:v)), `chronology-${s.name.replace(/\W+/g,'-')}-${new Date().toISOString().slice(0,10)}.csv`);
   logAudit('Chronology exported', s.name); persist();
   toast('Chronology exported');
 }
@@ -4613,7 +4785,9 @@ const NOTES_MAX_LENGTH = 5000;
 // whatever count they were created under.
 const PBKDF2_ITERATIONS = 2000;
 const SESSION_TTL_SECONDS = 1200; // 20 min sliding idle timeout
+const SESSION_IDLE_MS = SESSION_TTL_SECONDS * 1000;
 const SESSION_MAX_AGE_MS = 8 * 3600000; // 8h absolute cap, matches prior client-side session length
+const SESSION_STORE_REFRESH_MS = 60000; // keep durable fallback reasonably fresh without rewriting it on every call
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_LOCKOUT_SECONDS = 900; // 15 min
 
@@ -4804,37 +4978,68 @@ function rateLimited(code, fn){
   return result;
 }
 
-// ── Sessions (CacheService — opaque token never logged or stored raw) ──────
+// ── Sessions (CacheService fast path + Script Properties durable fallback;
+// opaque token never logged or stored raw) ───────────────────────────────────
+function sessionKey(token){
+  return 'sess_' + sha256Hex(token);
+}
+function cacheSession(key, raw){
+  CacheService.getScriptCache().put(key, raw, SESSION_TTL_SECONDS);
+}
+function persistSessionRecord(key, raw){
+  PropertiesService.getScriptProperties().setProperty(key, raw);
+}
+function removeSessionRecord(key){
+  CacheService.getScriptCache().remove(key);
+  PropertiesService.getScriptProperties().deleteProperty(key);
+}
+function loadSessionRecord(key){
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(key);
+  if(cached) return { raw:cached, fromCache:true };
+  const persisted = PropertiesService.getScriptProperties().getProperty(key);
+  if(persisted) cacheSession(key, persisted);
+  return { raw:persisted, fromCache:false };
+}
+function writeSessionRecord(key, session, persistToo){
+  const raw = JSON.stringify(session);
+  cacheSession(key, raw);
+  if(persistToo !== false) persistSessionRecord(key, raw);
+  return raw;
+}
 function createSession(user){
   const token = secureToken();
-  const cache = CacheService.getScriptCache();
-  const key = 'sess_' + sha256Hex(token);
-  cache.put(key, JSON.stringify({
+  const now = Date.now();
+  writeSessionRecord(sessionKey(token), {
     userId: user.id, role: user.role, firstName: user.firstName, lastName: user.lastName,
-    loginAt: Date.now()
-  }), SESSION_TTL_SECONDS);
+    loginAt: now, lastSeenAt: now
+  }, true);
   return token;
 }
 function requireSession(token){
   const t = norm(token);
   if(!t) return { ok:false, error:'Session expired. Please sign in again.', code:'AUTH' };
-  const cache = CacheService.getScriptCache();
-  const key = 'sess_' + sha256Hex(t);
-  const raw = cache.get(key);
+  const key = sessionKey(t);
+  const loaded = loadSessionRecord(key);
+  const raw = loaded.raw;
   if(!raw) return { ok:false, error:'Session expired. Please sign in again.', code:'AUTH' };
   let sess;
-  try { sess = JSON.parse(raw); } catch(e){ return { ok:false, error:'Session expired. Please sign in again.', code:'AUTH' }; }
-  if(!sess.loginAt || (Date.now() - sess.loginAt) > SESSION_MAX_AGE_MS){
-    cache.remove(key);
+  try { sess = JSON.parse(raw); } catch(e){ removeSessionRecord(key); return { ok:false, error:'Session expired. Please sign in again.', code:'AUTH' }; }
+  const now = Date.now();
+  if(!sess.loginAt || !sess.lastSeenAt || (now - sess.lastSeenAt) > SESSION_IDLE_MS || (now - sess.loginAt) > SESSION_MAX_AGE_MS){
+    removeSessionRecord(key);
     return { ok:false, error:'Session expired. Please sign in again.', code:'AUTH' };
   }
-  // Sliding expiry: any authenticated call extends the idle window.
-  cache.put(key, raw, SESSION_TTL_SECONDS);
+  // Sliding expiry: any authenticated call extends the idle window, with a
+  // durable fallback in case CacheService evicts the session between requests.
+  const previousLastSeenAt = Number(sess.lastSeenAt) || 0;
+  sess.lastSeenAt = now;
+  writeSessionRecord(key, sess, !loaded.fromCache || !previousLastSeenAt || (now - previousLastSeenAt) >= SESSION_STORE_REFRESH_MS);
   return { ok:true, user:{ id:sess.userId, firstName:sess.firstName, lastName:sess.lastName, role:normalizeRole(sess.role) }, cacheKey:key };
 }
 function logoutAction(token){
   const t = norm(token);
-  if(t) CacheService.getScriptCache().remove('sess_' + sha256Hex(t));
+  if(t) removeSessionRecord(sessionKey(t));
   return { ok:true };
 }
 
@@ -5697,14 +5902,15 @@ function importStudentsAction(sessionUser, students){
 // Merges a duplicate student record (mergeId) onto the one being kept
 // (keepId) — reassigns every case and SEND case-log row, repoints family
 // membership, and folds durable metadata (familyId/notes/roster name-year-
-// form) onto keepId's row before deleting mergeId's row. Available to any
-// signed-in user, same low-friction model as the rest of this app's case
+// form) onto keepId's row before deleting mergeId's row. Available to non-teaching
+// signed-in users, same low-friction model as the rest of this app's case
 // editing — not restricted to admins. Best-effort across four sheets under
 // one lock; if something throws partway through, whatever was already
 // written stays written (Apps Script has no cross-sheet transaction), so
 // this always moves data forward (reassigning is idempotent to re-run) and
 // never deletes a case outright.
 function mergeStudentsAction(sessionUser, keepId, mergeId, keepName){
+  if(sessionUser.role==='Teacher') return {ok:false,error:'Access denied'};
   const kid = norm(keepId), mid = norm(mergeId);
   if(!kid || !mid) return { ok:false, error:'Both students are required' };
   if(kid===mid) return { ok:false, error:'Cannot merge a student with themselves' };
@@ -5773,6 +5979,11 @@ function mergeStudentsAction(sessionUser, keepId, mergeId, keepName){
       }
     }
 
+    const behaviour = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('behaviour_events');
+    if(behaviour && behaviour.getLastRow()>1){
+      const ids = behaviour.getRange(2,1,behaviour.getLastRow()-1,1);
+      ids.setValues(ids.getValues().map(function(row){ return row[0]===JSON.stringify(mid) ? [JSON.stringify(kid)] : row; }));
+    }
     bumpDataVersion();
     return { ok:true, casesMoved: casesMoved, sendCasesMoved: sendCasesMoved };
   });
@@ -5832,6 +6043,402 @@ function doGet(e){
   return jsonOut({ ok:false, error:'This API only accepts POST requests.' });
 }
 
+// Read-only adapter for the Behaviour & Incident Dashboard form layout.
+function readBehaviourSource_(ss){
+  const ACTIVITY_SHEET='Incident activity', NAMES_SHEET='Student names';
+  const SHEET_DENYLIST=['dashboard','settings','config','lookup','notes','incident activity','student names'];
+  const getSpreadsheet_=()=>ss;
+  var FORM_LAYOUT = { timestamp:0, date:1, time:2, student:3, grade:4, type:5, teacher:6,
+                    card:7, location:8, description:9, measures:10, extra:11, injury:12 };
+var LAST_PRIMARY_GRADE = 6; // grades 1–6 are Primary, 7 and up are Secondary
+  var A = { id:0, key:1, student:2, kind:3, action:4, at:5, author:6, text:7, created:8, updated:9, deleted:10 };
+  const nameColumnCount=5;
+  var ACTIVITY_HEADERS = ['Entry ID', 'Incident key', 'Student', 'Kind', 'Action',
+                        'Event date', 'Author', 'Text', 'Created', 'Updated', 'Deleted'];
+  function classifyPhase_(sheetName) {
+  var n = String(sheetName || '').toLowerCase();
+  if (/prim|junior|\\bks1\\b|\\bks2\\b/.test(n)) return 'Primary';
+  if (/second|high|senior|\\bks3\\b|\\bks4\\b|\\bks5\\b/.test(n)) return 'Secondary';
+  if (/form|respons/.test(n)) return 'Unrouted';
+  return null;
+}
+
+function phaseFromGrade_(grade) {
+  var m = String(grade || '').match(/\\d+/);
+  if (!m) return 'Unrouted';
+  return parseInt(m[0], 10) <= LAST_PRIMARY_GRADE ? 'Primary' : 'Secondary';
+}
+  function readTab_(sheet) {
+  var name = sheet.getName();
+  if (SHEET_DENYLIST.indexOf(name.toLowerCase().trim()) > -1) return null;
+
+  var values = sheet.getDataRange().getValues();
+  var headerIndex = findHeaderRow_(values);
+  var cols = headerIndex > -1 ? mapColumns_(values[headerIndex]) : null;
+
+  if (!cols || cols.student == null || cols.date == null) {
+    // No usable question headers — fall back to the form's column order,
+    // but only if the rows actually look like form responses.
+    headerIndex = placeholderHeaderRow_(values);
+    if (!looksLikeFormRows_(values, headerIndex + 1)) return null;
+    cols = FORM_LAYOUT;
+  }
+  return { sheet: sheet, name: name, values: values, headerIndex: headerIndex,
+           cols: cols, phase: classifyPhase_(name) };
+}
+  function findHeaderRow_(values) {
+  var limit = Math.min(values.length, 8);
+  for (var i = 0; i < limit; i++) {
+    var joined = values[i].join(' ').toLowerCase();
+    if (joined.indexOf('student') > -1 && joined.indexOf('incident') > -1) return i;
+  }
+  return -1;
+}
+
+function placeholderHeaderRow_(values) {
+  var limit = Math.min(values.length, 3);
+  for (var i = 0; i < limit; i++) {
+    var cells = values[i].filter(function (c) { return String(c).trim() !== ''; });
+    if (cells.length && cells.every(function (c) { return /^column\\s*\\d+$/i.test(String(c).trim()); })) return i;
+  }
+  return -1;
+}
+
+function looksLikeFormRows_(values, from) {
+  var limit = Math.min(values.length, from + 20);
+  for (var r = from; r < limit; r++) {
+    var v = values[r];
+    if (String(v[FORM_LAYOUT.student] || '').trim() &&
+        toDate_(v[FORM_LAYOUT.date], null) &&
+        (toDate_(v[FORM_LAYOUT.timestamp], null) || v.length >= 10)) return true;
+  }
+  return false;
+}
+
+function mapColumns_(header) {
+  var cols = {};
+  header.forEach(function (raw, i) {
+    var h = String(raw || '').toLowerCase().replace(/\\s+/g, ' ').trim();
+    if (!h) return;
+    if (cols.timestamp == null && h.indexOf('timestamp') > -1) cols.timestamp = i;
+    else if (cols.date == null && h.indexOf('date') > -1) cols.date = i;
+    else if (cols.time == null && h.indexOf('time of') > -1) cols.time = i;
+    else if (cols.student == null && h.indexOf('student') > -1) cols.student = i;
+    else if (cols.grade == null && h.indexOf('grade') > -1) cols.grade = i;
+    else if (cols.type == null && h.indexOf('incident type') > -1) cols.type = i;
+    else if (cols.teacher == null && h.indexOf('teacher') > -1) cols.teacher = i;
+    else if (cols.card == null && h.indexOf('card') > -1) cols.card = i;
+    else if (cols.location == null && h.indexOf('location') > -1) cols.location = i;
+    else if (cols.description == null && h.indexOf('description') > -1) cols.description = i;
+    else if (cols.measures == null && h.indexOf('measures') > -1) cols.measures = i;
+    else if (cols.extra == null && h.indexOf('additional') > -1) cols.extra = i;
+    else if (cols.injury == null && h.indexOf('injur') > -1) cols.injury = i;
+  });
+  return cols;
+}
+
+function buildRow_(raw, cols, sheetName, phase) {
+  var get = function (k) { return cols[k] == null ? '' : raw[cols[k]]; };
+
+  var typed = String(get('student') || '').trim(); // exact spelling — part of the key, so keep it stable
+  var student = typed.replace(/\\s+/g, ' ');
+  if (!student) return null;
+
+  var stamp = toDate_(get('timestamp'), null);
+  var date = toDate_(get('date'), stamp);
+  if (!date) return null;
+
+  // A time-only cell comes back as 30 Dec 1899. If that lands in the date
+  // column, the row's real date is the form timestamp instead.
+  if (date.getFullYear() < 1980) date = stamp || date;
+
+  var timeVal = get('time');
+  var hour = toHour_(timeVal);
+  var injuryRaw = String(get('injury') || '').trim();
+  var types = splitList_(get('type'));
+
+  return {
+    key: [
+      stamp ? stamp.getTime() : '',
+      typed.toLowerCase(),
+      date.getTime(),
+      types.join('|').toLowerCase()
+    ].join('::'),
+    sheet: sheetName,
+    phase: phase,
+    student: student,
+    grade: String(get('grade') || '').trim() || 'Unspecified',
+    date: Utilities.formatDate(date, Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+    dateMs: date.getTime(),
+    occurredMs: hour==null ? date.getTime() : new Date(date.getFullYear(),date.getMonth(),date.getDate(),Math.floor(hour),Math.round(hour%1*60)).getTime(),
+    hour: hour,
+    timeLabel: formatTime_(timeVal, hour),
+    types: types.length ? types : ['Unspecified'],
+    teacher: String(get('teacher') || '').trim() || 'Unspecified',
+    card: normaliseCard_(get('card')),
+    location: String(get('location') || '').trim() || 'Unspecified',
+    description: String(get('description') || '').trim(),
+    measures: splitList_(get('measures')),
+    extra: String(get('extra') || '').replace(/^-+$/, '').trim(),
+    injury: /^yes/i.test(injuryRaw),
+    injuryLabel: injuryRaw || 'No',
+    medical: /medical/i.test(injuryRaw)
+  };
+}
+  function nameKey_(name) {
+  return String(name || '').toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-zЀ-ӿ]+/g, ' ')
+    .trim().split(' ').filter(String).sort().join(' ');
+}
+  function readNameRules_() {
+  var sheet = getSpreadsheet_().getSheetByName(NAMES_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, nameColumnCount).getValues()
+    .filter(function (v) { return String(v[0]).trim() && String(v[2]).trim(); })
+    .map(function (v) {
+      return {
+        from: String(v[0]).trim(),
+        rule: String(v[1]).trim().toLowerCase() === 'different' ? 'different' : 'same',
+        to: String(v[2]).trim(),
+        by: String(v[3] || ''),
+        on: toMs_(v[4])
+      };
+    });
+}
+
+function applyNameRules_(rows, rules) {
+  var same = {}, preferred = {};
+  rules.forEach(function (r) {
+    if (r.rule !== 'same') return;
+    same[nameKey_(r.from)] = r.to;
+    preferred[nameKey_(r.to)] = r.to;
+  });
+
+  var spellings = {}; // key -> { spelling: count }
+  rows.forEach(function (r) {
+    r.reportedAs = r.student;
+    var name = r.student, hops = 0;
+    while (same[nameKey_(name)] && nameKey_(same[nameKey_(name)]) !== nameKey_(name) && hops++ < 5) {
+      name = same[nameKey_(name)];
+    }
+    var k = nameKey_(name);
+    r.student = name;
+    r.studentKey = k;
+    if (!spellings[k]) spellings[k] = {};
+    spellings[k][name] = (spellings[k][name] || 0) + 1;
+  });
+
+  // one display spelling per student: the confirmed name, else the most used
+  var display = {};
+  Object.keys(spellings).forEach(function (k) {
+    if (preferred[k]) { display[k] = preferred[k]; return; }
+    display[k] = Object.keys(spellings[k]).sort(function (a, b) {
+      return spellings[k][b] - spellings[k][a] || properCase_(b) - properCase_(a) || a.localeCompare(b);
+    })[0];
+  });
+  rows.forEach(function (r) { r.student = display[r.studentKey] || r.student; });
+}
+
+function properCase_(name) {
+  return String(name).split(' ').every(function (w) { return w.charAt(0) !== w.charAt(0).toLowerCase(); }) ? 1 : 0;
+}
+  function getActivity() {
+  var sheet = getSpreadsheet_().getSheetByName(ACTIVITY_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, ACTIVITY_HEADERS.length).getValues();
+  var out = [];
+  values.forEach(function (v) {
+    if (!v[A.id] || v[A.deleted]) return;
+    out.push({
+      id: String(v[A.id]),
+      key: String(v[A.key]),
+      student: String(v[A.student]),
+      kind: String(v[A.kind]),
+      action: String(v[A.action] || ''),
+      at: toMs_(v[A.at]) || toMs_(v[A.created]),
+      author: String(v[A.author]),
+      text: String(v[A.text] || ''),
+      created: toMs_(v[A.created]),
+      updated: toMs_(v[A.updated])
+    });
+  });
+  out.sort(function (a, b) { return a.at - b.at || a.created - b.created; });
+  return out;
+}
+  function toMs_(v) {
+  if (v instanceof Date && !isNaN(v.getTime())) return v.getTime();
+  return 0;
+}
+
+/* ------------------------------------------------------------- helpers */
+
+function normaliseCard_(v) {
+  var s = String(v || '').toLowerCase();
+  if (s.indexOf('red') > -1) return 'Red';
+  if (s.indexOf('orange') > -1) return 'Orange';
+  if (s.indexOf('yellow') > -1) return 'Yellow';
+  return 'None';
+}
+
+function splitList_(v) {
+  if (v == null || v === '') return [];
+  var s = String(v), out = [], depth = 0, cur = '';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charAt(i);
+    if (c === '(' || c === '[') depth++;
+    if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
+    if (c === ',' && depth === 0) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += c;
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+function toDate_(v, fallback) {
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    // 30 Dec 1899 is the spreadsheet epoch — that's a time, not a date.
+    return v.getFullYear() < 1980 ? fallback : v;
+  }
+  var s = String(v || '').trim();
+  if (!s) return fallback;
+  // keep the clock part too, so a text timestamp matches the same timestamp
+  // stored as a real date on another tab (they're part of the de-dup key)
+  var m = s.match(/^(\\d{1,2})[\\/\\-.](\\d{1,2})[\\/\\-.](\\d{2,4})(?:[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?/);
+  if (m) {
+    var y = parseInt(m[3], 10);
+    if (y < 100) y += 2000;
+    return new Date(y, parseInt(m[2], 10) - 1, parseInt(m[1], 10),
+                    parseInt(m[4] || 0, 10), parseInt(m[5] || 0, 10), parseInt(m[6] || 0, 10));
+  }
+  var d = new Date(s);
+  return isNaN(d.getTime()) ? fallback : d;
+}
+
+function formatTime_(v, hour) {
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    return pad2_(v.getHours()) + ':' + pad2_(v.getMinutes());
+  }
+  if (hour != null) {
+    var h = Math.floor(hour);
+    return pad2_(h) + ':' + pad2_(Math.round((hour - h) * 60));
+  }
+  return String(v || '').trim();
+}
+
+function pad2_(n) { return n < 10 ? '0' + n : '' + n; }
+
+function toHour_(v) {
+  if (v instanceof Date && !isNaN(v.getTime())) return v.getHours() + v.getMinutes() / 60;
+  var s = String(v || '').toLowerCase().trim();
+  var m = s.match(/(\\d{1,2})[:.](\\d{2})\\s*(am|pm)?/);
+  if (!m) return null;
+  var h = parseInt(m[1], 10), mi = parseInt(m[2], 10), ap = m[3];
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  return h + mi / 60;
+}
+
+  var map = {};      // key -> best row
+  var order = [];    // insertion order of keys
+
+  ss.getSheets().forEach(function (sheet) {
+    var tab = readTab_(sheet);
+    if (!tab) return;
+    var name = tab.name, tabPhase = tab.phase;
+
+    for (var r = tab.headerIndex + 1; r < tab.values.length; r++) {
+      var row = buildRow_(tab.values[r], tab.cols, name, tabPhase);
+      if (!row) continue;
+      if (!tabPhase) row.phase = phaseFromGrade_(row.grade);
+
+      var existing = map[row.key];
+      if (!existing) {
+        map[row.key] = row;
+        order.push(row.key);
+      } else if (existing.phase === 'Unrouted' && row.phase !== 'Unrouted') {
+        // the routed copy wins — it carries the real phase
+        map[row.key] = row;
+      }
+    }
+  });
+
+  var rows = order.map(function (k) { return map[k]; });
+  applyNameRules_(rows,readNameRules_());
+  const entries=getActivity();
+  const activity=new Map();
+  entries.forEach(e=>{
+    if(!activity.has(e.key)) activity.set(e.key,[]);
+    activity.get(e.key).push(e);
+  });
+  rows.forEach(r=>{r.activity=activity.get(r.key)||[];});
+  return rows;
+}
+
+function behaviourAction(user,p){
+  if(!isReportRole(user.role)) return {ok:false,error:'Access denied'};
+  if(user.id!=='__admin__' && !loadUsers().some(u=>u.id===user.id && u.active && u.role===user.role))
+    return {ok:false,error:'Account changed. Sign in again.'};
+  const sourceId=PropertiesService.getScriptProperties().getProperty('BEHAVIOUR_SPREADSHEET_ID');
+  if(!sourceId) return {ok:false,error:'Set BEHAVIOUR_SPREADSHEET_ID in Apps Script properties.'};
+  const source=SpreadsheetApp.openById(sourceId);
+  if(source.getId()===SpreadsheetApp.getActiveSpreadsheet().getId())
+    return {ok:false,error:'Select the separate behaviour workbook.'};
+  const rows=readBehaviourSource_(source);
+  return withLock(function(){
+    // Only confirmed links and review decisions live in the safeguarding workbook.
+    const sh=getOrCreateSheet('behaviour_events',['studentIdJSON','eventJSON']);
+    const history=new Map();
+    sh.getDataRange().getValues().slice(1).forEach(row=>{
+      if(!row[1]) return;
+      const event=JSON.parse(row[1]);
+      event.studentId=JSON.parse(row[0]);
+      if(!history.has(event.key)) history.set(event.key,[]);
+      history.get(event.key).push(event);
+    });
+    if(p.action==='reviewBehaviour'){
+      const incident=rows.find(r=>r.key===p.key);
+      const studentId=norm(p.studentId), note=norm(p.note);
+      const decisions=history.get(p.key)||[], last=decisions[decisions.length-1];
+      if(!incident || (last ? last.id : '')!==norm(p.previous))
+        return {ok:false,error:'Record changed. Refresh and retry.'};
+      if(!['Linked','Monitoring','Closed','Unlinked'].includes(p.status) ||
+         (p.status!=='Linked' && !note) || note.length>2000)
+        return {ok:false,error:'Enter a decision of up to 2000 characters.'};
+      if(p.status==='Linked'){
+        if((last && last.studentId) || !studentId ||
+           (!Object.prototype.hasOwnProperty.call(loadStudentMetaMap(),studentId) &&
+            !getCases(user).data.some(c=>c.studentId===studentId)))
+          return {ok:false,error:'Choose an existing student for an unlinked incident.'};
+      }else if(!last || !last.studentId || last.studentId!==studentId){
+        return {ok:false,error:'Confirm the student link first.'};
+      }
+      const event={id:Utilities.getUuid(),key:p.key,status:p.status,note,by:user.firstName+' '+user.lastName,userId:user.id,time:nowIso()};
+      const id=p.status==='Unlinked'?'':studentId;
+      sh.appendRow([JSON.stringify(id),JSON.stringify(event)]);
+      decisions.push(Object.assign(event,{studentId:id}));
+      history.set(p.key,decisions);
+      bumpDataVersion();
+    }
+    const send=new Map();
+    getSendCasesFresh().data.forEach(c=>{ if(c.studentId) send.set(c.studentId,c.status); });
+    rows.forEach(r=>{
+      const all=history.get(r.key)||[], last=all[all.length-1];
+      r.previous=last?last.id:'';
+      r.studentId=last?last.studentId:'';
+      r.sendStatus=send.get(r.studentId)||'';
+      r.status=r.studentId?last.status:'Unlinked';
+      r.reviews=all.slice(all.map(e=>e.status).lastIndexOf('Linked')).filter(e=>e.studentId && e.studentId===r.studentId);
+    });
+    return {ok:true,data:rows,generatedAt:nowIso()};
+  });
+}
+
 function doPost(e){
   try{
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -5846,6 +6453,8 @@ function doPost(e){
     const user = session.user;
 
     switch(action){
+      case 'getBehaviour':
+      case 'reviewBehaviour': return jsonOut(behaviourAction(user,p));
       case 'logout': return jsonOut(logoutAction(p.token));
       case 'changeOwnCode': return jsonOut(changeOwnCode(user, p.currentCode, p.newCode));
       case 'updateOwnProfile': return jsonOut(updateOwnProfile(user, p.firstName, p.lastName));
@@ -6126,6 +6735,7 @@ function initIdleWatchers(){
 }
 
 function signOut(){
+  clearBehaviour();
   stopIdleTimer();
   closeMobileNav(); // reset drawer open/scrim state in case it was left open
   if(ME.token && CAN_USE_APPS_SCRIPT()){
@@ -6197,6 +6807,7 @@ function signOut(){
 // the tab was backgrounded, or was revoked. Same end state as signOut(),
 // but skips the (redundant, already-failed) server logout call and says why.
 function handleSessionExpired(){
+  clearBehaviour();
   if(!ME.token) return; // already signed out
   stopIdleTimer();
   LS.set('ics_session','');
@@ -6228,6 +6839,9 @@ function closeMobileNav(){
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeMobileNav(); });
 
 function applyRoleLayout(){
+  for(const el of [document.querySelector('[data-nav="behaviour"]'),$('bhHome'),$('bhType')]) el.classList.toggle('hidden',!IS_DSL_OR_PRINCIPAL());
+  if(!IS_DSL_OR_PRINCIPAL()) clearBehaviour();
+  else loadBehaviour();
   const teacher=IS_TEACHER();
   const admin=IS_ADMIN();
   const dslOrPrincipal=IS_DSL_OR_PRINCIPAL();

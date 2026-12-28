@@ -85,6 +85,21 @@ async function main() {
     } finally {
       casesForStudent=originalStudentScan;
       $('stuSearch').value='';
+      const sample={student:'Student 1',studentId:'perf_1',dateMs:Date.now(),date:'2026-01-01',
+        types:['Conflict'],location:'Hall',phase:'Primary',grade:'5',card:'Yellow',description:'<img src=x>',
+        status:'Linked',activity:[],reviews:[],measures:[]};
+      behaviourRows=[sample,{...sample},{...sample},{...sample,studentId:'',status:'Unlinked'}];
+      go('behaviour');
+      if(document.querySelectorAll('#bhResults details').length!==4) throw Error('Missing incidents');
+      if(!behaviourSignals()[0].reasons.includes('3 incidents in 7 days')) throw Error('Missing repetition signal');
+      behaviourDetail(0,document.querySelector('#bhResults details').lastElementChild);
+      if(document.querySelector('#bhResults img')) throw Error('Incident HTML was not escaped');
+      if(behaviourChronology('perf_1').length!==3 || behaviourChronology('').length) throw Error('Wrong linked history');
+      ME.role='Teacher';
+      applyRoleLayout();
+      go('behaviour');
+      if(CURRENT_VIEW==='behaviour'||behaviourRows.length||$('bhResults').textContent||behaviourChronology('perf_1').length)
+        throw Error('Teacher could access behaviour');
       DB={students:[],cases:[],audit:[]};
       ME.role='Teacher';
     }

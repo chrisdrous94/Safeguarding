@@ -1161,14 +1161,15 @@ function importStudentsAction(sessionUser, students){
 // Merges a duplicate student record (mergeId) onto the one being kept
 // (keepId) — reassigns every case and SEND case-log row, repoints family
 // membership, and folds durable metadata (familyId/notes/roster name-year-
-// form) onto keepId's row before deleting mergeId's row. Available to any
-// signed-in user, same low-friction model as the rest of this app's case
+// form) onto keepId's row before deleting mergeId's row. Available to non-teaching
+// signed-in users, same low-friction model as the rest of this app's case
 // editing — not restricted to admins. Best-effort across four sheets under
 // one lock; if something throws partway through, whatever was already
 // written stays written (Apps Script has no cross-sheet transaction), so
 // this always moves data forward (reassigning is idempotent to re-run) and
 // never deletes a case outright.
 function mergeStudentsAction(sessionUser, keepId, mergeId, keepName){
+  if(sessionUser.role==='Teacher') return {ok:false,error:'Access denied'};
   const kid = norm(keepId), mid = norm(mergeId);
   if(!kid || !mid) return { ok:false, error:'Both students are required' };
   if(kid===mid) return { ok:false, error:'Cannot merge a student with themselves' };
@@ -1237,6 +1238,11 @@ function mergeStudentsAction(sessionUser, keepId, mergeId, keepName){
       }
     }
 
+    const behaviour = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('behaviour_events');
+    if(behaviour && behaviour.getLastRow()>1){
+      const ids = behaviour.getRange(2,1,behaviour.getLastRow()-1,1);
+      ids.setValues(ids.getValues().map(function(row){ return row[0]===JSON.stringify(mid) ? [JSON.stringify(kid)] : row; }));
+    }
     bumpDataVersion();
     return { ok:true, casesMoved: casesMoved, sendCasesMoved: sendCasesMoved };
   });
@@ -1296,6 +1302,402 @@ function doGet(e){
   return jsonOut({ ok:false, error:'This API only accepts POST requests.' });
 }
 
+// Read-only adapter for the Behaviour & Incident Dashboard form layout.
+function readBehaviourSource_(ss){
+  const ACTIVITY_SHEET='Incident activity', NAMES_SHEET='Student names';
+  const SHEET_DENYLIST=['dashboard','settings','config','lookup','notes','incident activity','student names'];
+  const getSpreadsheet_=()=>ss;
+  var FORM_LAYOUT = { timestamp:0, date:1, time:2, student:3, grade:4, type:5, teacher:6,
+                    card:7, location:8, description:9, measures:10, extra:11, injury:12 };
+var LAST_PRIMARY_GRADE = 6; // grades 1–6 are Primary, 7 and up are Secondary
+  var A = { id:0, key:1, student:2, kind:3, action:4, at:5, author:6, text:7, created:8, updated:9, deleted:10 };
+  const nameColumnCount=5;
+  var ACTIVITY_HEADERS = ['Entry ID', 'Incident key', 'Student', 'Kind', 'Action',
+                        'Event date', 'Author', 'Text', 'Created', 'Updated', 'Deleted'];
+  function classifyPhase_(sheetName) {
+  var n = String(sheetName || '').toLowerCase();
+  if (/prim|junior|\bks1\b|\bks2\b/.test(n)) return 'Primary';
+  if (/second|high|senior|\bks3\b|\bks4\b|\bks5\b/.test(n)) return 'Secondary';
+  if (/form|respons/.test(n)) return 'Unrouted';
+  return null;
+}
+
+function phaseFromGrade_(grade) {
+  var m = String(grade || '').match(/\d+/);
+  if (!m) return 'Unrouted';
+  return parseInt(m[0], 10) <= LAST_PRIMARY_GRADE ? 'Primary' : 'Secondary';
+}
+  function readTab_(sheet) {
+  var name = sheet.getName();
+  if (SHEET_DENYLIST.indexOf(name.toLowerCase().trim()) > -1) return null;
+
+  var values = sheet.getDataRange().getValues();
+  var headerIndex = findHeaderRow_(values);
+  var cols = headerIndex > -1 ? mapColumns_(values[headerIndex]) : null;
+
+  if (!cols || cols.student == null || cols.date == null) {
+    // No usable question headers — fall back to the form's column order,
+    // but only if the rows actually look like form responses.
+    headerIndex = placeholderHeaderRow_(values);
+    if (!looksLikeFormRows_(values, headerIndex + 1)) return null;
+    cols = FORM_LAYOUT;
+  }
+  return { sheet: sheet, name: name, values: values, headerIndex: headerIndex,
+           cols: cols, phase: classifyPhase_(name) };
+}
+  function findHeaderRow_(values) {
+  var limit = Math.min(values.length, 8);
+  for (var i = 0; i < limit; i++) {
+    var joined = values[i].join(' ').toLowerCase();
+    if (joined.indexOf('student') > -1 && joined.indexOf('incident') > -1) return i;
+  }
+  return -1;
+}
+
+function placeholderHeaderRow_(values) {
+  var limit = Math.min(values.length, 3);
+  for (var i = 0; i < limit; i++) {
+    var cells = values[i].filter(function (c) { return String(c).trim() !== ''; });
+    if (cells.length && cells.every(function (c) { return /^column\s*\d+$/i.test(String(c).trim()); })) return i;
+  }
+  return -1;
+}
+
+function looksLikeFormRows_(values, from) {
+  var limit = Math.min(values.length, from + 20);
+  for (var r = from; r < limit; r++) {
+    var v = values[r];
+    if (String(v[FORM_LAYOUT.student] || '').trim() &&
+        toDate_(v[FORM_LAYOUT.date], null) &&
+        (toDate_(v[FORM_LAYOUT.timestamp], null) || v.length >= 10)) return true;
+  }
+  return false;
+}
+
+function mapColumns_(header) {
+  var cols = {};
+  header.forEach(function (raw, i) {
+    var h = String(raw || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!h) return;
+    if (cols.timestamp == null && h.indexOf('timestamp') > -1) cols.timestamp = i;
+    else if (cols.date == null && h.indexOf('date') > -1) cols.date = i;
+    else if (cols.time == null && h.indexOf('time of') > -1) cols.time = i;
+    else if (cols.student == null && h.indexOf('student') > -1) cols.student = i;
+    else if (cols.grade == null && h.indexOf('grade') > -1) cols.grade = i;
+    else if (cols.type == null && h.indexOf('incident type') > -1) cols.type = i;
+    else if (cols.teacher == null && h.indexOf('teacher') > -1) cols.teacher = i;
+    else if (cols.card == null && h.indexOf('card') > -1) cols.card = i;
+    else if (cols.location == null && h.indexOf('location') > -1) cols.location = i;
+    else if (cols.description == null && h.indexOf('description') > -1) cols.description = i;
+    else if (cols.measures == null && h.indexOf('measures') > -1) cols.measures = i;
+    else if (cols.extra == null && h.indexOf('additional') > -1) cols.extra = i;
+    else if (cols.injury == null && h.indexOf('injur') > -1) cols.injury = i;
+  });
+  return cols;
+}
+
+function buildRow_(raw, cols, sheetName, phase) {
+  var get = function (k) { return cols[k] == null ? '' : raw[cols[k]]; };
+
+  var typed = String(get('student') || '').trim(); // exact spelling — part of the key, so keep it stable
+  var student = typed.replace(/\s+/g, ' ');
+  if (!student) return null;
+
+  var stamp = toDate_(get('timestamp'), null);
+  var date = toDate_(get('date'), stamp);
+  if (!date) return null;
+
+  // A time-only cell comes back as 30 Dec 1899. If that lands in the date
+  // column, the row's real date is the form timestamp instead.
+  if (date.getFullYear() < 1980) date = stamp || date;
+
+  var timeVal = get('time');
+  var hour = toHour_(timeVal);
+  var injuryRaw = String(get('injury') || '').trim();
+  var types = splitList_(get('type'));
+
+  return {
+    key: [
+      stamp ? stamp.getTime() : '',
+      typed.toLowerCase(),
+      date.getTime(),
+      types.join('|').toLowerCase()
+    ].join('::'),
+    sheet: sheetName,
+    phase: phase,
+    student: student,
+    grade: String(get('grade') || '').trim() || 'Unspecified',
+    date: Utilities.formatDate(date, Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+    dateMs: date.getTime(),
+    occurredMs: hour==null ? date.getTime() : new Date(date.getFullYear(),date.getMonth(),date.getDate(),Math.floor(hour),Math.round(hour%1*60)).getTime(),
+    hour: hour,
+    timeLabel: formatTime_(timeVal, hour),
+    types: types.length ? types : ['Unspecified'],
+    teacher: String(get('teacher') || '').trim() || 'Unspecified',
+    card: normaliseCard_(get('card')),
+    location: String(get('location') || '').trim() || 'Unspecified',
+    description: String(get('description') || '').trim(),
+    measures: splitList_(get('measures')),
+    extra: String(get('extra') || '').replace(/^-+$/, '').trim(),
+    injury: /^yes/i.test(injuryRaw),
+    injuryLabel: injuryRaw || 'No',
+    medical: /medical/i.test(injuryRaw)
+  };
+}
+  function nameKey_(name) {
+  return String(name || '').toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-zЀ-ӿ]+/g, ' ')
+    .trim().split(' ').filter(String).sort().join(' ');
+}
+  function readNameRules_() {
+  var sheet = getSpreadsheet_().getSheetByName(NAMES_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, nameColumnCount).getValues()
+    .filter(function (v) { return String(v[0]).trim() && String(v[2]).trim(); })
+    .map(function (v) {
+      return {
+        from: String(v[0]).trim(),
+        rule: String(v[1]).trim().toLowerCase() === 'different' ? 'different' : 'same',
+        to: String(v[2]).trim(),
+        by: String(v[3] || ''),
+        on: toMs_(v[4])
+      };
+    });
+}
+
+function applyNameRules_(rows, rules) {
+  var same = {}, preferred = {};
+  rules.forEach(function (r) {
+    if (r.rule !== 'same') return;
+    same[nameKey_(r.from)] = r.to;
+    preferred[nameKey_(r.to)] = r.to;
+  });
+
+  var spellings = {}; // key -> { spelling: count }
+  rows.forEach(function (r) {
+    r.reportedAs = r.student;
+    var name = r.student, hops = 0;
+    while (same[nameKey_(name)] && nameKey_(same[nameKey_(name)]) !== nameKey_(name) && hops++ < 5) {
+      name = same[nameKey_(name)];
+    }
+    var k = nameKey_(name);
+    r.student = name;
+    r.studentKey = k;
+    if (!spellings[k]) spellings[k] = {};
+    spellings[k][name] = (spellings[k][name] || 0) + 1;
+  });
+
+  // one display spelling per student: the confirmed name, else the most used
+  var display = {};
+  Object.keys(spellings).forEach(function (k) {
+    if (preferred[k]) { display[k] = preferred[k]; return; }
+    display[k] = Object.keys(spellings[k]).sort(function (a, b) {
+      return spellings[k][b] - spellings[k][a] || properCase_(b) - properCase_(a) || a.localeCompare(b);
+    })[0];
+  });
+  rows.forEach(function (r) { r.student = display[r.studentKey] || r.student; });
+}
+
+function properCase_(name) {
+  return String(name).split(' ').every(function (w) { return w.charAt(0) !== w.charAt(0).toLowerCase(); }) ? 1 : 0;
+}
+  function getActivity() {
+  var sheet = getSpreadsheet_().getSheetByName(ACTIVITY_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, ACTIVITY_HEADERS.length).getValues();
+  var out = [];
+  values.forEach(function (v) {
+    if (!v[A.id] || v[A.deleted]) return;
+    out.push({
+      id: String(v[A.id]),
+      key: String(v[A.key]),
+      student: String(v[A.student]),
+      kind: String(v[A.kind]),
+      action: String(v[A.action] || ''),
+      at: toMs_(v[A.at]) || toMs_(v[A.created]),
+      author: String(v[A.author]),
+      text: String(v[A.text] || ''),
+      created: toMs_(v[A.created]),
+      updated: toMs_(v[A.updated])
+    });
+  });
+  out.sort(function (a, b) { return a.at - b.at || a.created - b.created; });
+  return out;
+}
+  function toMs_(v) {
+  if (v instanceof Date && !isNaN(v.getTime())) return v.getTime();
+  return 0;
+}
+
+/* ------------------------------------------------------------- helpers */
+
+function normaliseCard_(v) {
+  var s = String(v || '').toLowerCase();
+  if (s.indexOf('red') > -1) return 'Red';
+  if (s.indexOf('orange') > -1) return 'Orange';
+  if (s.indexOf('yellow') > -1) return 'Yellow';
+  return 'None';
+}
+
+function splitList_(v) {
+  if (v == null || v === '') return [];
+  var s = String(v), out = [], depth = 0, cur = '';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charAt(i);
+    if (c === '(' || c === '[') depth++;
+    if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
+    if (c === ',' && depth === 0) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += c;
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+function toDate_(v, fallback) {
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    // 30 Dec 1899 is the spreadsheet epoch — that's a time, not a date.
+    return v.getFullYear() < 1980 ? fallback : v;
+  }
+  var s = String(v || '').trim();
+  if (!s) return fallback;
+  // keep the clock part too, so a text timestamp matches the same timestamp
+  // stored as a real date on another tab (they're part of the de-dup key)
+  var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    var y = parseInt(m[3], 10);
+    if (y < 100) y += 2000;
+    return new Date(y, parseInt(m[2], 10) - 1, parseInt(m[1], 10),
+                    parseInt(m[4] || 0, 10), parseInt(m[5] || 0, 10), parseInt(m[6] || 0, 10));
+  }
+  var d = new Date(s);
+  return isNaN(d.getTime()) ? fallback : d;
+}
+
+function formatTime_(v, hour) {
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    return pad2_(v.getHours()) + ':' + pad2_(v.getMinutes());
+  }
+  if (hour != null) {
+    var h = Math.floor(hour);
+    return pad2_(h) + ':' + pad2_(Math.round((hour - h) * 60));
+  }
+  return String(v || '').trim();
+}
+
+function pad2_(n) { return n < 10 ? '0' + n : '' + n; }
+
+function toHour_(v) {
+  if (v instanceof Date && !isNaN(v.getTime())) return v.getHours() + v.getMinutes() / 60;
+  var s = String(v || '').toLowerCase().trim();
+  var m = s.match(/(\d{1,2})[:.](\d{2})\s*(am|pm)?/);
+  if (!m) return null;
+  var h = parseInt(m[1], 10), mi = parseInt(m[2], 10), ap = m[3];
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  return h + mi / 60;
+}
+
+  var map = {};      // key -> best row
+  var order = [];    // insertion order of keys
+
+  ss.getSheets().forEach(function (sheet) {
+    var tab = readTab_(sheet);
+    if (!tab) return;
+    var name = tab.name, tabPhase = tab.phase;
+
+    for (var r = tab.headerIndex + 1; r < tab.values.length; r++) {
+      var row = buildRow_(tab.values[r], tab.cols, name, tabPhase);
+      if (!row) continue;
+      if (!tabPhase) row.phase = phaseFromGrade_(row.grade);
+
+      var existing = map[row.key];
+      if (!existing) {
+        map[row.key] = row;
+        order.push(row.key);
+      } else if (existing.phase === 'Unrouted' && row.phase !== 'Unrouted') {
+        // the routed copy wins — it carries the real phase
+        map[row.key] = row;
+      }
+    }
+  });
+
+  var rows = order.map(function (k) { return map[k]; });
+  applyNameRules_(rows,readNameRules_());
+  const entries=getActivity();
+  const activity=new Map();
+  entries.forEach(e=>{
+    if(!activity.has(e.key)) activity.set(e.key,[]);
+    activity.get(e.key).push(e);
+  });
+  rows.forEach(r=>{r.activity=activity.get(r.key)||[];});
+  return rows;
+}
+
+function behaviourAction(user,p){
+  if(!isReportRole(user.role)) return {ok:false,error:'Access denied'};
+  if(user.id!=='__admin__' && !loadUsers().some(u=>u.id===user.id && u.active && u.role===user.role))
+    return {ok:false,error:'Account changed. Sign in again.'};
+  const sourceId=PropertiesService.getScriptProperties().getProperty('BEHAVIOUR_SPREADSHEET_ID');
+  if(!sourceId) return {ok:false,error:'Set BEHAVIOUR_SPREADSHEET_ID in Apps Script properties.'};
+  const source=SpreadsheetApp.openById(sourceId);
+  if(source.getId()===SpreadsheetApp.getActiveSpreadsheet().getId())
+    return {ok:false,error:'Select the separate behaviour workbook.'};
+  const rows=readBehaviourSource_(source);
+  return withLock(function(){
+    // Only confirmed links and review decisions live in the safeguarding workbook.
+    const sh=getOrCreateSheet('behaviour_events',['studentIdJSON','eventJSON']);
+    const history=new Map();
+    sh.getDataRange().getValues().slice(1).forEach(row=>{
+      if(!row[1]) return;
+      const event=JSON.parse(row[1]);
+      event.studentId=JSON.parse(row[0]);
+      if(!history.has(event.key)) history.set(event.key,[]);
+      history.get(event.key).push(event);
+    });
+    if(p.action==='reviewBehaviour'){
+      const incident=rows.find(r=>r.key===p.key);
+      const studentId=norm(p.studentId), note=norm(p.note);
+      const decisions=history.get(p.key)||[], last=decisions[decisions.length-1];
+      if(!incident || (last ? last.id : '')!==norm(p.previous))
+        return {ok:false,error:'Record changed. Refresh and retry.'};
+      if(!['Linked','Monitoring','Closed','Unlinked'].includes(p.status) ||
+         (p.status!=='Linked' && !note) || note.length>2000)
+        return {ok:false,error:'Enter a decision of up to 2000 characters.'};
+      if(p.status==='Linked'){
+        if((last && last.studentId) || !studentId ||
+           (!Object.prototype.hasOwnProperty.call(loadStudentMetaMap(),studentId) &&
+            !getCases(user).data.some(c=>c.studentId===studentId)))
+          return {ok:false,error:'Choose an existing student for an unlinked incident.'};
+      }else if(!last || !last.studentId || last.studentId!==studentId){
+        return {ok:false,error:'Confirm the student link first.'};
+      }
+      const event={id:Utilities.getUuid(),key:p.key,status:p.status,note,by:user.firstName+' '+user.lastName,userId:user.id,time:nowIso()};
+      const id=p.status==='Unlinked'?'':studentId;
+      sh.appendRow([JSON.stringify(id),JSON.stringify(event)]);
+      decisions.push(Object.assign(event,{studentId:id}));
+      history.set(p.key,decisions);
+      bumpDataVersion();
+    }
+    const send=new Map();
+    getSendCasesFresh().data.forEach(c=>{ if(c.studentId) send.set(c.studentId,c.status); });
+    rows.forEach(r=>{
+      const all=history.get(r.key)||[], last=all[all.length-1];
+      r.previous=last?last.id:'';
+      r.studentId=last?last.studentId:'';
+      r.sendStatus=send.get(r.studentId)||'';
+      r.status=r.studentId?last.status:'Unlinked';
+      r.reviews=all.slice(all.map(e=>e.status).lastIndexOf('Linked')).filter(e=>e.studentId && e.studentId===r.studentId);
+    });
+    return {ok:true,data:rows,generatedAt:nowIso()};
+  });
+}
+
 function doPost(e){
   try{
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -1310,6 +1712,8 @@ function doPost(e){
     const user = session.user;
 
     switch(action){
+      case 'getBehaviour':
+      case 'reviewBehaviour': return jsonOut(behaviourAction(user,p));
       case 'logout': return jsonOut(logoutAction(p.token));
       case 'changeOwnCode': return jsonOut(changeOwnCode(user, p.currentCode, p.newCode));
       case 'updateOwnProfile': return jsonOut(updateOwnProfile(user, p.firstName, p.lastName));

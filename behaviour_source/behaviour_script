@@ -1,0 +1,748 @@
+/**
+ * ICan School — Behaviour & Incident Dashboard (backend)
+ *
+ * Data flow this script expects:
+ *   Teachers submit a Google Form
+ *     -> raw responses land on the form responses tab
+ *     -> rows are filtered onto the Primary tab or the Secondary tab
+ *
+ * The script reads every tab, tags each row with its phase, and de-duplicates.
+ * A row that exists ONLY on the raw responses tab is tagged "Unrouted" — it has
+ * been submitted but not yet filtered into Primary or Secondary, which the
+ * dashboard surfaces as a data-quality warning.
+ */
+
+var SPREADSHEET_ID = '17GTqzvpNpoZqwBQae97mUu2_7joOAeEk04vxpkZaIPs';
+var ACTIVITY_SHEET = 'Incident activity';
+var NAMES_SHEET = 'Student names';
+var SHEET_DENYLIST = ['dashboard', 'settings', 'config', 'lookup', 'notes',
+                      ACTIVITY_SHEET.toLowerCase(), NAMES_SHEET.toLowerCase()];
+
+/**
+ * Teachers type student names freely, so one child can appear as
+ * "Fyodor Builov" and "Fiodor Builov". Staff confirm merges on the dashboard;
+ * each decision is a row here. Rule "same" maps a reported name onto the
+ * student's name; rule "different" records that two names are NOT the same
+ * child, so the dashboard stops suggesting them.
+ */
+var NAMES_HEADERS = ['Name as reported', 'Rule', 'Student name', 'Decided by', 'Decided on'];
+var CACHE_KEY = 'incident_rows_v4';
+var CACHE_SECONDS = 300;
+
+/**
+ * Column order of the Google Form. Used when a tab has lost its question
+ * headers — converting a range to a Sheets Table replaces them with
+ * "Column 1", "Column 2"… so they can't be matched by keyword.
+ */
+var FORM_LAYOUT = { timestamp:0, date:1, time:2, student:3, grade:4, type:5, teacher:6,
+                    card:7, location:8, description:9, measures:10, extra:11, injury:12 };
+var LAST_PRIMARY_GRADE = 6; // grades 1–6 are Primary, 7 and up are Secondary
+
+/**
+ * Comments and follow-up actions live on their own tab, one row per entry,
+ * linked to an incident by its key. Entries are never physically removed —
+ * a delete stamps the Deleted column so the sheet keeps a full record.
+ */
+var ACTIVITY_HEADERS = ['Entry ID', 'Incident key', 'Student', 'Kind', 'Action',
+                        'Event date', 'Author', 'Text', 'Created', 'Updated', 'Deleted'];
+var A = { id:0, key:1, student:2, kind:3, action:4, at:5, author:6, text:7, created:8, updated:9, deleted:10 };
+var ENTRY_KINDS = ['comment', 'followup'];
+var MAX_TEXT = 5000;
+
+/* ---------------------------------------------------------------- entry */
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Behaviour')
+    .addItem('Open dashboard', 'showDashboard')
+    .addItem('Refresh data', 'clearCache')
+    .addToUi();
+}
+
+function showDashboard() {
+  var html = HtmlService.createHtmlOutputFromFile('Dashboard').setWidth(1600).setHeight(1000);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Behaviour & Incident Log');
+}
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Dashboard')
+    .setTitle('ICan School — Behaviour & Incident Log')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function clearCache() {
+  CacheService.getScriptCache().remove(CACHE_KEY);
+}
+
+/* ------------------------------------------------------------ phases */
+
+/**
+ * Decide what a tab represents from its name.
+ * Rename your tabs freely — anything containing "primary" is Primary,
+ * anything containing "secondary", "high" or "senior" is Secondary,
+ * a tab named like "Form responses" is the raw, not-yet-routed feed,
+ * and anything else (e.g. an archive such as "Reports 2025-2026") is
+ * split row by row using the student's grade — returned here as null.
+ */
+function classifyPhase_(sheetName) {
+  var n = String(sheetName || '').toLowerCase();
+  if (/prim|junior|\bks1\b|\bks2\b/.test(n)) return 'Primary';
+  if (/second|high|senior|\bks3\b|\bks4\b|\bks5\b/.test(n)) return 'Secondary';
+  if (/form|respons/.test(n)) return 'Unrouted';
+  return null;
+}
+
+/** "3B" -> Primary, "8" -> Secondary, "prep9" -> Secondary. */
+function phaseFromGrade_(grade) {
+  var m = String(grade || '').match(/\d+/);
+  if (!m) return 'Unrouted';
+  return parseInt(m[0], 10) <= LAST_PRIMARY_GRADE ? 'Primary' : 'Secondary';
+}
+
+/* ----------------------------------------------------------- data layer */
+
+function getIncidents(forceRefresh) {
+  var cache = CacheService.getScriptCache();
+  if (!forceRefresh) {
+    var hit = cache.get(CACHE_KEY);
+    if (hit) return JSON.parse(hit);
+  }
+
+  var ss = getSpreadsheet_();
+  var map = {};      // key -> best row
+  var order = [];    // insertion order of keys
+  var tabs = [];
+
+  ss.getSheets().forEach(function (sheet) {
+    var tab = readTab_(sheet);
+    if (!tab) return;
+    var name = tab.name, tabPhase = tab.phase;
+    var read = 0;
+
+    for (var r = tab.headerIndex + 1; r < tab.values.length; r++) {
+      var row = buildRow_(tab.values[r], tab.cols, name, tabPhase);
+      if (!row) continue;
+      if (!tabPhase) row.phase = phaseFromGrade_(row.grade);
+      read++;
+
+      var existing = map[row.key];
+      if (!existing) {
+        map[row.key] = row;
+        order.push(row.key);
+      } else if (existing.phase === 'Unrouted' && row.phase !== 'Unrouted') {
+        // the routed copy wins — it carries the real phase
+        map[row.key] = row;
+      }
+    }
+    if (read) tabs.push({ name: name, phase: tabPhase || 'Split by grade', count: read });
+  });
+
+  var rows = order.map(function (k) { return map[k]; });
+  rows.sort(function (a, b) { return (b.dateMs || 0) - (a.dateMs || 0); });
+
+  var rules = readNameRules_();
+  applyNameRules_(rows, rules);
+
+  var payload = {
+    rows: rows,
+    tabs: tabs,
+    nameRules: rules,
+    generatedAt: new Date().toISOString()
+  };
+
+  try {
+    cache.put(CACHE_KEY, JSON.stringify(payload), CACHE_SECONDS);
+  } catch (e) { /* too big to cache — harmless */ }
+
+  return payload;
+}
+
+function getSpreadsheet_() {
+  return SpreadsheetApp.getActive() || SpreadsheetApp.openById(SPREADSHEET_ID);
+}
+
+/**
+ * Read one tab and work out its columns. Returns null for tabs that don't
+ * hold incident reports (denylisted, or no recognisable layout).
+ */
+function readTab_(sheet) {
+  var name = sheet.getName();
+  if (SHEET_DENYLIST.indexOf(name.toLowerCase().trim()) > -1) return null;
+
+  var values = sheet.getDataRange().getValues();
+  var headerIndex = findHeaderRow_(values);
+  var cols = headerIndex > -1 ? mapColumns_(values[headerIndex]) : null;
+
+  if (!cols || cols.student == null || cols.date == null) {
+    // No usable question headers — fall back to the form's column order,
+    // but only if the rows actually look like form responses.
+    headerIndex = placeholderHeaderRow_(values);
+    if (!looksLikeFormRows_(values, headerIndex + 1)) return null;
+    cols = FORM_LAYOUT;
+  }
+  return { sheet: sheet, name: name, values: values, headerIndex: headerIndex,
+           cols: cols, phase: classifyPhase_(name) };
+}
+
+/**
+ * Primary and Secondary are built by FILTER / QUERY formulas from the form
+ * responses tab. Writing into them would break the formula, so edits always
+ * go to the tab that holds the real row.
+ */
+function isFormulaTab_(sheet) {
+  return sheet.getRange(1, 1, 2, 1).getFormulas().some(function (r) { return r[0] !== ''; });
+}
+
+/** The header row isn't always row 1 — look for it in the first few rows. */
+function findHeaderRow_(values) {
+  var limit = Math.min(values.length, 8);
+  for (var i = 0; i < limit; i++) {
+    var joined = values[i].join(' ').toLowerCase();
+    if (joined.indexOf('student') > -1 && joined.indexOf('incident') > -1) return i;
+  }
+  return -1;
+}
+
+/** Index of a "Column 1, Column 2…" placeholder row in the first few rows, or -1 if none. */
+function placeholderHeaderRow_(values) {
+  var limit = Math.min(values.length, 3);
+  for (var i = 0; i < limit; i++) {
+    var cells = values[i].filter(function (c) { return String(c).trim() !== ''; });
+    if (cells.length && cells.every(function (c) { return /^column\s*\d+$/i.test(String(c).trim()); })) return i;
+  }
+  return -1;
+}
+
+/** True when at least one of the first rows has a student name and a real date where the form puts them. */
+function looksLikeFormRows_(values, from) {
+  var limit = Math.min(values.length, from + 20);
+  for (var r = from; r < limit; r++) {
+    var v = values[r];
+    if (String(v[FORM_LAYOUT.student] || '').trim() &&
+        toDate_(v[FORM_LAYOUT.date], null) &&
+        (toDate_(v[FORM_LAYOUT.timestamp], null) || v.length >= 10)) return true;
+  }
+  return false;
+}
+
+/** Match columns by keyword so an edited form question still lands correctly. */
+function mapColumns_(header) {
+  var cols = {};
+  header.forEach(function (raw, i) {
+    var h = String(raw || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!h) return;
+    if (cols.timestamp == null && h.indexOf('timestamp') > -1) cols.timestamp = i;
+    else if (cols.date == null && h.indexOf('date') > -1) cols.date = i;
+    else if (cols.time == null && h.indexOf('time of') > -1) cols.time = i;
+    else if (cols.student == null && h.indexOf('student') > -1) cols.student = i;
+    else if (cols.grade == null && h.indexOf('grade') > -1) cols.grade = i;
+    else if (cols.type == null && h.indexOf('incident type') > -1) cols.type = i;
+    else if (cols.teacher == null && h.indexOf('teacher') > -1) cols.teacher = i;
+    else if (cols.card == null && h.indexOf('card') > -1) cols.card = i;
+    else if (cols.location == null && h.indexOf('location') > -1) cols.location = i;
+    else if (cols.description == null && h.indexOf('description') > -1) cols.description = i;
+    else if (cols.measures == null && h.indexOf('measures') > -1) cols.measures = i;
+    else if (cols.extra == null && h.indexOf('additional') > -1) cols.extra = i;
+    else if (cols.injury == null && h.indexOf('injur') > -1) cols.injury = i;
+  });
+  return cols;
+}
+
+function buildRow_(raw, cols, sheetName, phase) {
+  var get = function (k) { return cols[k] == null ? '' : raw[cols[k]]; };
+
+  var typed = String(get('student') || '').trim(); // exact spelling — part of the key, so keep it stable
+  var student = typed.replace(/\s+/g, ' ');
+  if (!student) return null;
+
+  var stamp = toDate_(get('timestamp'), null);
+  var date = toDate_(get('date'), stamp);
+  if (!date) return null;
+
+  // A time-only cell comes back as 30 Dec 1899. If that lands in the date
+  // column, the row's real date is the form timestamp instead.
+  if (date.getFullYear() < 1980) date = stamp || date;
+
+  var timeVal = get('time');
+  var hour = toHour_(timeVal);
+  var injuryRaw = String(get('injury') || '').trim();
+  var types = splitList_(get('type'));
+
+  return {
+    key: [
+      stamp ? stamp.getTime() : '',
+      typed.toLowerCase(),
+      date.getTime(),
+      types.join('|').toLowerCase()
+    ].join('::'),
+    sheet: sheetName,
+    phase: phase,
+    student: student,
+    grade: String(get('grade') || '').trim() || 'Unspecified',
+    date: Utilities.formatDate(date, Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+    dateMs: date.getTime(),
+    hour: hour,
+    timeLabel: formatTime_(timeVal, hour),
+    types: types.length ? types : ['Unspecified'],
+    teacher: String(get('teacher') || '').trim() || 'Unspecified',
+    card: normaliseCard_(get('card')),
+    location: String(get('location') || '').trim() || 'Unspecified',
+    description: String(get('description') || '').trim(),
+    measures: splitList_(get('measures')),
+    extra: String(get('extra') || '').replace(/^-+$/, '').trim(),
+    injury: /^yes/i.test(injuryRaw),
+    injuryLabel: injuryRaw || 'No',
+    medical: /medical/i.test(injuryRaw)
+  };
+}
+
+/* ---------------------------------------------------------- editing reports */
+
+var CARD_LABELS = { Yellow:'Yellow Card', Orange:'Orange Card', Red:'Red Card', None:'' };
+
+/**
+ * Overwrite a report's fields in the sheet. Every real copy of the row is
+ * updated (formula tabs follow on their own). The form timestamp is never
+ * changed. If the edit changes the incident's key — student, date or type —
+ * its comments and follow-ups are moved onto the new key so they stay attached.
+ * Returns fresh incidents plus activity, and the incident's new key.
+ */
+function updateIncident(key, f) {
+  f = f || {};
+  var student = String(f.student || '').trim();
+  var dm = String(f.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  var tm = String(f.time || '').match(/^(\d{1,2}):(\d{2})/);
+  if (!key) throw new Error('No incident selected.');
+  if (!student) throw new Error('The student name is required.');
+  if (!dm) throw new Error('The date is required.');
+  if (String(f.description || '').length > 20000) throw new Error('The description is too long.');
+
+  var cells = {
+    date: new Date(+dm[1], +dm[2] - 1, +dm[3]),
+    time: tm ? (+tm[1]) / 24 + (+tm[2]) / 1440 : '',
+    student: safeCell_(student),
+    grade: safeCell_(String(f.grade || '').trim()),
+    type: safeCell_(joinList_(f.types)),
+    teacher: safeCell_(String(f.teacher || '').trim()),
+    card: CARD_LABELS[f.card] != null ? CARD_LABELS[f.card] : '',
+    location: safeCell_(String(f.location || '').trim()),
+    description: safeCell_(String(f.description || '').trim()),
+    measures: safeCell_(joinList_(f.measures)),
+    extra: safeCell_(String(f.extra || '').trim()),
+    injury: safeCell_(String(f.injury || 'No').trim())
+  };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  var newKey = null;
+  try {
+    var hits = 0;
+    getSpreadsheet_().getSheets().forEach(function (sheet) {
+      if (isFormulaTab_(sheet)) return;
+      var tab = readTab_(sheet);
+      if (!tab) return;
+      for (var r = tab.headerIndex + 1; r < tab.values.length; r++) {
+        var row = buildRow_(tab.values[r], tab.cols, tab.name, tab.phase);
+        if (!row || row.key !== key) continue;
+        writeRow_(sheet, r + 1, tab.cols, cells);
+        hits++;
+        if (!newKey) {
+          // the key the loader will compute once it re-reads this row
+          var after = tab.values[r].slice();
+          after[tab.cols.student] = student;
+          after[tab.cols.date] = cells.date;
+          if (tab.cols.type != null) after[tab.cols.type] = joinList_(f.types);
+          newKey = buildRow_(after, tab.cols, tab.name, tab.phase).key;
+        }
+      }
+    });
+    if (!hits) throw new Error('This report could not be found on the sheet — it may have just been changed by someone else. Refresh and try again.');
+    SpreadsheetApp.flush();
+    if (newKey !== key) rekeyActivity_(key, newKey);
+  } finally {
+    lock.releaseLock();
+  }
+
+  clearCache();
+  var res = getIncidents(true);
+  res.activity = getActivity();
+  res.newKey = newKey || key;
+  return res;
+}
+
+function writeRow_(sheet, rowNum, cols, cells) {
+  Object.keys(cells).forEach(function (field) {
+    if (cols[field] == null) return;
+    var cell = sheet.getRange(rowNum, cols[field] + 1);
+    cell.setValue(cells[field]);
+    if (field === 'time' && cells.time !== '' && !/h/i.test(cell.getNumberFormat())) cell.setNumberFormat('HH:mm:ss');
+    if (field === 'date' && !/d/i.test(cell.getNumberFormat())) cell.setNumberFormat('dd/MM/yyyy');
+  });
+}
+
+/** Lists go back in the form's own format: "A, B (x, y), C". */
+function joinList_(list) {
+  return (list || []).map(function (s) { return String(s).trim(); }).filter(String).join(', ');
+}
+
+function rekeyActivity_(oldKey, newKey) {
+  var sheet = getSpreadsheet_().getSheetByName(ACTIVITY_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return;
+  var range = sheet.getRange(2, A.key + 1, sheet.getLastRow() - 1, 1);
+  var keys = range.getValues(), changed = false;
+  keys.forEach(function (k) { if (String(k[0]) === oldKey) { k[0] = newKey; changed = true; } });
+  if (changed) range.setValues(keys);
+}
+
+/* ---------------------------------------------------------- student names */
+
+/**
+ * Identity of a name, ignoring case, accents, punctuation and word order:
+ * "Builov  Aleksei" and "aleksei builov" are the same key. Spelling
+ * variants (Fyodor / Fiodor) are deliberately NOT folded here — the
+ * dashboard only suggests those, and a person decides.
+ */
+function nameKey_(name) {
+  return String(name || '').toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-zЀ-ӿ]+/g, ' ')
+    .trim().split(' ').filter(String).sort().join(' ');
+}
+
+function readNameRules_() {
+  var sheet = getSpreadsheet_().getSheetByName(NAMES_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, NAMES_HEADERS.length).getValues()
+    .filter(function (v) { return String(v[0]).trim() && String(v[2]).trim(); })
+    .map(function (v) {
+      return {
+        from: String(v[0]).trim(),
+        rule: String(v[1]).trim().toLowerCase() === 'different' ? 'different' : 'same',
+        to: String(v[2]).trim(),
+        by: String(v[3] || ''),
+        on: toMs_(v[4])
+      };
+    });
+}
+
+/**
+ * Point every row at its student's single name. The reported spelling is kept
+ * in reportedAs, and row.key is left alone so timeline entries stay attached.
+ */
+function applyNameRules_(rows, rules) {
+  var same = {}, preferred = {};
+  rules.forEach(function (r) {
+    if (r.rule !== 'same') return;
+    same[nameKey_(r.from)] = r.to;
+    preferred[nameKey_(r.to)] = r.to;
+  });
+
+  var spellings = {}; // key -> { spelling: count }
+  rows.forEach(function (r) {
+    r.reportedAs = r.student;
+    var name = r.student, hops = 0;
+    while (same[nameKey_(name)] && nameKey_(same[nameKey_(name)]) !== nameKey_(name) && hops++ < 5) {
+      name = same[nameKey_(name)];
+    }
+    var k = nameKey_(name);
+    r.student = name;
+    r.studentKey = k;
+    if (!spellings[k]) spellings[k] = {};
+    spellings[k][name] = (spellings[k][name] || 0) + 1;
+  });
+
+  // one display spelling per student: the confirmed name, else the most used
+  var display = {};
+  Object.keys(spellings).forEach(function (k) {
+    if (preferred[k]) { display[k] = preferred[k]; return; }
+    display[k] = Object.keys(spellings[k]).sort(function (a, b) {
+      return spellings[k][b] - spellings[k][a] || properCase_(b) - properCase_(a) || a.localeCompare(b);
+    })[0];
+  });
+  rows.forEach(function (r) { r.student = display[r.studentKey] || r.student; });
+}
+
+/** 1 when every word starts with a capital ("Fiodor Builov"), else 0 ("fiodor builov"). */
+function properCase_(name) {
+  return String(name).split(' ').every(function (w) { return w.charAt(0) !== w.charAt(0).toLowerCase(); }) ? 1 : 0;
+}
+
+/**
+ * Record a decision: rule "same" merges `from` into `to`; rule "different"
+ * marks the pair as separate children. Returns fresh incidents.
+ */
+function saveNameRule(d) {
+  d = d || {};
+  var from = String(d.from || '').trim(), to = String(d.to || '').trim();
+  var rule = d.rule === 'different' ? 'different' : 'same';
+  var by = String(d.author || '').trim().slice(0, 80);
+  if (!from || !to) throw new Error('Both names are needed.');
+  if (!by) throw new Error('Add your name before saving.');
+  if (nameKey_(from) === nameKey_(to)) throw new Error('Those are already the same name.');
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = namesSheet_();
+    removeNameRows_(sheet, function (v) {
+      // a name can only be merged into one student; a pair has one decision
+      return (rule === 'same' && String(v[1]).toLowerCase() !== 'different' && nameKey_(v[0]) === nameKey_(from)) ||
+             samePair_(v[0], v[2], from, to);
+    });
+    sheet.appendRow([safeCell_(from), rule, safeCell_(to), safeCell_(by), new Date()]);
+  } finally {
+    lock.releaseLock();
+  }
+  clearCache();
+  return getIncidents(true);
+}
+
+/** Undo a decision. */
+function removeNameRule(d) {
+  d = d || {};
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    removeNameRows_(namesSheet_(), function (v) {
+      return String(v[1]).toLowerCase() === (d.rule === 'different' ? 'different' : 'same') &&
+             nameKey_(v[0]) === nameKey_(d.from) && nameKey_(v[2]) === nameKey_(d.to);
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  clearCache();
+  return getIncidents(true);
+}
+
+function samePair_(a, b, x, y) {
+  a = nameKey_(a); b = nameKey_(b); x = nameKey_(x); y = nameKey_(y);
+  return (a === x && b === y) || (a === y && b === x);
+}
+
+function removeNameRows_(sheet, test) {
+  if (sheet.getLastRow() < 2) return;
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, NAMES_HEADERS.length).getValues();
+  for (var i = values.length - 1; i >= 0; i--) {
+    if (test(values[i])) sheet.deleteRow(i + 2);
+  }
+}
+
+function namesSheet_() {
+  var ss = getSpreadsheet_();
+  var sheet = ss.getSheetByName(NAMES_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(NAMES_SHEET);
+    sheet.getRange(1, 1, 1, NAMES_HEADERS.length).setValues([NAMES_HEADERS]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+/* -------------------------------------------------------- activity layer */
+
+/** Every live comment and follow-up, oldest first. Not cached — it must be fresh. */
+function getActivity() {
+  var sheet = getSpreadsheet_().getSheetByName(ACTIVITY_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, ACTIVITY_HEADERS.length).getValues();
+  var out = [];
+  values.forEach(function (v) {
+    if (!v[A.id] || v[A.deleted]) return;
+    out.push({
+      id: String(v[A.id]),
+      key: String(v[A.key]),
+      student: String(v[A.student]),
+      kind: String(v[A.kind]),
+      action: String(v[A.action] || ''),
+      at: toMs_(v[A.at]) || toMs_(v[A.created]),
+      author: String(v[A.author]),
+      text: String(v[A.text] || ''),
+      created: toMs_(v[A.created]),
+      updated: toMs_(v[A.updated])
+    });
+  });
+  out.sort(function (a, b) { return a.at - b.at || a.created - b.created; });
+  return out;
+}
+
+/**
+ * Add a new entry (no id) or edit an existing one (with id).
+ * Only the original author — matched by name — may edit.
+ * Returns the full, fresh activity list so the page can redraw from it.
+ */
+function saveEntry(e) {
+  e = e || {};
+  var kind = ENTRY_KINDS.indexOf(e.kind) > -1 ? e.kind : null;
+  var author = String(e.author || '').trim().slice(0, 80);
+  var text = String(e.text || '').trim();
+  var at = e.at ? new Date(e.at) : new Date();
+
+  if (!kind) throw new Error('Unknown entry type.');
+  if (!author) throw new Error('Add your name before saving.');
+  if (!text) throw new Error('The entry is empty.');
+  if (text.length > MAX_TEXT) throw new Error('Entries are limited to ' + MAX_TEXT + ' characters.');
+  if (!e.key) throw new Error('This entry is not linked to an incident.');
+  if (isNaN(at.getTime())) at = new Date();
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = activitySheet_();
+    var now = new Date();
+
+    if (e.id) {
+      var row = findEntryRow_(sheet, e.id);
+      if (!row) throw new Error('That entry no longer exists.');
+      var cur = sheet.getRange(row, 1, 1, ACTIVITY_HEADERS.length).getValues()[0];
+      if (cur[A.deleted]) throw new Error('That entry has been deleted.');
+      if (!sameName_(cur[A.author], author)) throw new Error('Only ' + cur[A.author] + ' can edit this entry.');
+      cur[A.kind] = kind;
+      cur[A.action] = safeCell_(kind === 'followup' ? e.action : '');
+      cur[A.at] = at;
+      cur[A.text] = safeCell_(text);
+      cur[A.updated] = now;
+      sheet.getRange(row, 1, 1, ACTIVITY_HEADERS.length).setValues([cur]);
+    } else {
+      sheet.appendRow([
+        Utilities.getUuid(), e.key, safeCell_(e.student), kind,
+        safeCell_(kind === 'followup' ? e.action : ''), at,
+        safeCell_(author), safeCell_(text), now, '', ''
+      ]);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return getActivity();
+}
+
+/** Soft delete — the row stays on the sheet with a Deleted timestamp. */
+function deleteEntry(id, author) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = activitySheet_();
+    var row = findEntryRow_(sheet, id);
+    if (!row) throw new Error('That entry no longer exists.');
+    var owner = sheet.getRange(row, A.author + 1).getValue();
+    if (!sameName_(owner, author)) throw new Error('Only ' + owner + ' can delete this entry.');
+    sheet.getRange(row, A.deleted + 1).setValue(new Date());
+  } finally {
+    lock.releaseLock();
+  }
+  return getActivity();
+}
+
+function activitySheet_() {
+  var ss = getSpreadsheet_();
+  var sheet = ss.getSheetByName(ACTIVITY_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(ACTIVITY_SHEET);
+    sheet.getRange(1, 1, 1, ACTIVITY_HEADERS.length).setValues([ACTIVITY_HEADERS]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function findEntryRow_(sheet, id) {
+  if (!id || sheet.getLastRow() < 2) return 0;
+  var hit = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1)
+    .createTextFinder(String(id)).matchEntireCell(true).findNext();
+  return hit ? hit.getRow() : 0;
+}
+
+function sameName_(a, b) {
+  return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+}
+
+/** Stop staff text that starts with = + - @ being read as a formula. */
+function safeCell_(v) {
+  var s = String(v == null ? '' : v);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+function toMs_(v) {
+  if (v instanceof Date && !isNaN(v.getTime())) return v.getTime();
+  return 0;
+}
+
+/* ------------------------------------------------------------- helpers */
+
+function normaliseCard_(v) {
+  var s = String(v || '').toLowerCase();
+  if (s.indexOf('red') > -1) return 'Red';
+  if (s.indexOf('orange') > -1) return 'Orange';
+  if (s.indexOf('yellow') > -1) return 'Yellow';
+  return 'None';
+}
+
+/** Split "A, B (x, y), C" on top-level commas only — categories contain commas. */
+function splitList_(v) {
+  if (v == null || v === '') return [];
+  var s = String(v), out = [], depth = 0, cur = '';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charAt(i);
+    if (c === '(' || c === '[') depth++;
+    if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
+    if (c === ',' && depth === 0) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += c;
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/** Handles real Date cells and dd/mm/yyyy text. */
+function toDate_(v, fallback) {
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    // 30 Dec 1899 is the spreadsheet epoch — that's a time, not a date.
+    return v.getFullYear() < 1980 ? fallback : v;
+  }
+  var s = String(v || '').trim();
+  if (!s) return fallback;
+  // keep the clock part too, so a text timestamp matches the same timestamp
+  // stored as a real date on another tab (they're part of the de-dup key)
+  var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    var y = parseInt(m[3], 10);
+    if (y < 100) y += 2000;
+    return new Date(y, parseInt(m[2], 10) - 1, parseInt(m[1], 10),
+                    parseInt(m[4] || 0, 10), parseInt(m[5] || 0, 10), parseInt(m[6] || 0, 10));
+  }
+  var d = new Date(s);
+  return isNaN(d.getTime()) ? fallback : d;
+}
+
+/**
+ * Always return a clean 24-hour HH:mm.
+ * Time cells arrive as Date objects pinned to 1899, so stringifying them
+ * produces "Sat Dec 30 1899 15:00:56 GMT+0144" — read the clock off instead.
+ */
+function formatTime_(v, hour) {
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    return pad2_(v.getHours()) + ':' + pad2_(v.getMinutes());
+  }
+  if (hour != null) {
+    var h = Math.floor(hour);
+    return pad2_(h) + ':' + pad2_(Math.round((hour - h) * 60));
+  }
+  return String(v || '').trim();
+}
+
+function pad2_(n) { return n < 10 ? '0' + n : '' + n; }
+
+/** Returns decimal hours, e.g. "2:55 pm" -> 14.92 */
+function toHour_(v) {
+  if (v instanceof Date && !isNaN(v.getTime())) return v.getHours() + v.getMinutes() / 60;
+  var s = String(v || '').toLowerCase().trim();
+  var m = s.match(/(\d{1,2})[:.](\d{2})\s*(am|pm)?/);
+  if (!m) return null;
+  var h = parseInt(m[1], 10), mi = parseInt(m[2], 10), ap = m[3];
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  return h + mi / 60;
+}

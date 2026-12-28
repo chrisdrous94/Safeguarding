@@ -5,7 +5,7 @@
   "scripts": {
     "check": "node scripts/check-syntax.js",
     "smoke": "node scripts/smoke-test.js",
-    "test": "npm run check && npm run smoke"
+    "test": "npm run check && node scripts/behaviour-test.js && npm run smoke"
   },
   "devDependencies": {
     "jsdom": "^25.0.1"
