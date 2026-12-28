@@ -39,6 +39,17 @@ ok = checkSyntax('index.html inline JS (combined)', scripts.join('\n;\n')) && ok
 const gs = fs.readFileSync(path.join(repoRoot, 'apps-script-db.gs'), 'utf8');
 ok = checkSyntax('apps-script-db.gs', gs) && ok;
 
+// Settings offers a copy of the backend. A merge can leave this valid JS
+// string out of sync with the standalone deployment file.
+const embedded = html.match(/const APPSCRIPT = (`[\s\S]*?`);\r?\nfunction copyScript\(/);
+const normalize = source => source.replace(/\r\n/g, '\n').trimEnd();
+if (!embedded || normalize(vm.runInNewContext(embedded[1])) !== normalize(gs)) {
+  console.error('FAIL Settings backend differs from apps-script-db.gs');
+  ok = false;
+} else {
+  console.log('OK   Settings backend matches apps-script-db.gs');
+}
+
 if (!ok) {
   process.exitCode = 1;
 } else {

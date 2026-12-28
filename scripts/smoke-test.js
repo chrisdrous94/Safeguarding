@@ -40,6 +40,7 @@ const dom = new JSDOM(html, {
 });
 
 const { window } = dom;
+window.scrollTo = () => {}; // jsdom has no layout or scrolling.
 
 // Minimal fetch stub — boot() only reaches network code if a saved session
 // exists in localStorage, which it never does on a fresh jsdom load.
@@ -106,6 +107,34 @@ async function main() {
   `);
   console.log('PASS: student sorting and search with 1,000 students / 5,000 cases, without repeated case scans.');
 
+  await window.eval(`(async () => {
+    const original = scriptCall, calls = [];
+    const oldSource=SOURCE, oldUrl=SCRIPT_URL;
+    try {
+      ME.role='Lead DSL'; ME.token='test';
+      SOURCE='live'; SCRIPT_URL='https://example.org/test';
+      scriptCall=async (action, params)=>{
+        calls.push(action);
+        if(action==='getCases' && !params.compact) throw Error('Expected compact sync');
+        return {ok:true,status:'success',data:action==='listStudentMeta'?[{id:'s',name:'Test'}]:[],generatedAt:Date.now()};
+      };
+      applyRoleLayout();
+      await Promise.all([syncData(),syncData()]);
+      go('incidents');
+      await Promise.resolve();
+      for(const action of ['getBehaviour','getCases','listStudentMeta','getRoleLabels','listIncidentReports']){
+        if(calls.filter(x=>x===action).length!==1) throw Error('Unexpected requests: '+calls.join(','));
+      }
+      if(!studentById('s') || !Array.isArray(incidentReports)) throw Error('Incomplete sync');
+      go('behaviour');
+      if(incidentReports!==null || CURRENT_VIEW!=='behaviour') throw Error('Incident view did not clear');
+      signOut();
+      if(behaviourRows.length || incidentReports!==null) throw Error('Sign-out did not clear reports');
+    } finally {
+      scriptCall=original; SOURCE=oldSource; SCRIPT_URL=oldUrl;
+    }
+  })()`);
+  console.log('PASS: compact sync, behaviour and incident reporting coexist.');
   const views = ['dashboard', 'concerns', 'students', 'families', 'tasks', 'analytics', 'audit', 'teacher-home'];
   for (const view of views) {
     window.go(view);
