@@ -130,6 +130,7 @@ tailwind.config = {
   .printed-report ul,.printed-report ol{margin:6px 0;padding-left:20px;font-size:12px}
   .printed-report .footer{margin-top:24px;padding-top:12px;border-top:1px solid #ddd;color:#666;font-size:11px}
 </style>
+<link rel="stylesheet" href="./workspace.css">
 </head>
 <body class="min-h-screen flex flex-col md:flex-row">
 
@@ -144,7 +145,7 @@ tailwind.config = {
       <div class="auth-logo-frame">
         <img src="./icons/school-logo.svg" alt="I CAN School" width="200" height="120" class="school-logo">
       </div>
-      <h1 class="font-display font-extrabold text-3xl text-ink mb-2">Safeguarding Platform</h1>
+      <h1 class="font-display font-extrabold text-3xl text-ink mb-2">Safeguarding &amp; Wellbeing</h1>
       <p class="text-sm text-slate-500 font-medium">Secure access for school staff</p>
     </div>
 
@@ -174,7 +175,7 @@ tailwind.config = {
           <button type="button" onclick="togglePasswordVisibility('loginCode', this)" aria-label="Show or hide access code" class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center rounded-full text-slate-400 hover:text-brand hover:bg-card transition-colors"><i data-lucide="eye" class="w-4 h-4"></i></button>
         </div>
         <p class="text-[11px] text-slate-400 font-medium mt-2">
-          <span id="charCount">0</span>/24 characters · Use upper/lowercase letters, numbers and symbols
+          <span id="charCount">0</span>/24 characters
         </p>
       </div>
 
@@ -214,18 +215,20 @@ tailwind.config = {
   </div>
   <nav class="flex-1 p-3 space-y-1 overflow-y-auto scroll-thin">
     <p class="px-3 pt-3 pb-1.5 text-[10px] font-bold tracking-widest uppercase text-slate-400">Workspace</p>
-    <button data-nav="dashboard" class="nav-btn nav-active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600"><i data-lucide="layout-dashboard" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Dashboard</button>
-    <button data-nav="concerns" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><span class="flex items-center gap-3"><i data-lucide="folder-open" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Concerns</span><span id="navConcernCount" class="text-[10px] font-bold bg-dim text-slate-500 px-2 py-0.5 rounded-full">0</span></button>
-    <button data-nav="incidents" class="nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="clipboard-list" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Incidents &amp; accidents</button>
-    <button data-nav="archive" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="archive" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Archive</button>
-    <button data-nav="behaviour" class="hidden nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="activity" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Behaviour</button>
+    <button data-nav="dashboard" class="nav-btn nav-active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600"><i data-lucide="layout-dashboard" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Overview</button>
+    <button data-nav="tasks" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><span class="flex items-center gap-3"><i data-lucide="list-checks" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Actions</span><span id="navTaskCount" class="text-[10px] font-bold bg-medSoft text-med px-2 py-0.5 rounded-full hidden">0</span></button>
     <button data-nav="students" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="users-round" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Students</button>
     <button data-nav="families" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="git-branch" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Families</button>
-    <button data-nav="tasks" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><span class="flex items-center gap-3"><i data-lucide="list-checks" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Actions</span><span id="navTaskCount" class="text-[10px] font-bold bg-medSoft text-med px-2 py-0.5 rounded-full hidden">0</span></button>
+    <p class="px-3 pt-3 pb-1.5 text-[10px] font-bold tracking-widest uppercase text-slate-400">Reporting</p>
+    <button data-nav="concerns" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><span class="flex items-center gap-3"><i data-lucide="folder-open" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Safeguarding</span><span id="navConcernCount" class="text-[10px] font-bold bg-dim text-slate-500 px-2 py-0.5 rounded-full">0</span></button>
+    <button data-nav="behaviour" class="hidden nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="activity" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Behaviour</button>
+    <button data-nav="incidents" class="nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="clipboard-list" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Incidents &amp; accidents</button>
+    <button data-nav="send-report" class="admin-nav nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="clipboard-list" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Whole School Report</button>
+    <p class="px-3 pt-3 pb-1.5 text-[10px] font-bold tracking-widest uppercase text-slate-400">Insights</p>
     <button data-nav="analytics" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="trending-up" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Analytics</button>
+    <button data-nav="archive" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="archive" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Archive</button>
     <button data-nav="audit" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="scroll-text" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Audit log</button>
     <p class="admin-nav hidden px-3 pt-4 pb-1.5 text-[10px] font-bold tracking-widest uppercase text-slate-400">Admin</p>
-    <button data-nav="send-report" class="admin-nav nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="clipboard-list" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Whole School Report</button>
     <button data-nav="users" class="admin-nav nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-dim"><i data-lucide="users-cog" class="nav-ico w-[18px] h-[18px] text-slate-400"></i>Users</button>
   </nav>
   <div class="p-3 border-t border-line">
@@ -235,6 +238,13 @@ tailwind.config = {
     <button onclick="closeMobileNav(); signOut()" class="mt-1 w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:bg-critSoft hover:text-crit transition-colors"><i data-lucide="log-out" class="w-[18px] h-[18px]"></i>Sign out</button>
   </div>
 </aside>
+<nav id="wsMobile" aria-label="Quick navigation" hidden>
+  <button data-jump="dashboard" onclick="go('dashboard')"><i data-lucide="layout-dashboard"></i>Home</button>
+  <button data-jump="students" onclick="go('students')"><i data-lucide="users-round"></i>Students</button>
+  <button onclick="openReport()"><i data-lucide="plus-circle"></i>Concern</button>
+  <button data-jump="tasks" onclick="go('tasks')"><i data-lucide="list-checks"></i>Actions</button>
+  <button onclick="openMobileNav()"><i data-lucide="menu"></i>More</button>
+</nav>
 
 <div class="flex-1 flex flex-col min-w-0">
 
@@ -250,6 +260,7 @@ tailwind.config = {
       </div>
     </div>
     <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+      <button class="ws-tool" id="wsFind" hidden onclick="workspaceSearch()" aria-label="Search records"><i data-lucide="search"></i><span>Search</span><kbd>Ctrl K</kbd></button>
       <button onclick="syncData()" class="hidden sm:flex h-11 px-3 sm:px-4 rounded-full bg-card border border-line hover:bg-dim text-slate-600 text-sm font-bold items-center gap-2 transition-colors shadow-soft"><i data-lucide="refresh-cw" id="syncIcon" class="w-4 h-4"></i><span class="hidden lg:inline">Sync</span></button>
       <div id="userChip" class="h-9 sm:h-11 sm:pl-1.5 pr-0 sm:pr-3 lg:pr-4 rounded-full bg-transparent sm:bg-card border-0 sm:border sm:border-line flex items-center gap-2.5 shadow-none sm:shadow-soft">
         <div id="userAvatar" class="w-8 h-8 rounded-full bg-brandSoft text-onBrandSoft grid place-items-center text-xs font-extrabold">DS</div>
@@ -268,35 +279,41 @@ tailwind.config = {
 <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 py-6 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
 <!-- ===================== DASHBOARD ===================== -->
 <section data-view="dashboard" class="fade space-y-5">
-  <button id="bhHome" class="hidden text-sm font-bold text-brand" onclick="showBehaviour()"></button>
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-    <div class="bg-card rounded-3xl border border-line shadow-soft p-4 sm:p-5">
+  <div class="ws-head"><div><p id="wsDate"></p><h2 id="wsHello"></h2></div>
+    <button class="ws-new" onclick="openReport()"><i data-lucide="plus"></i>New concern</button></div>
+  <div id="wsMetrics" class="ws-stats">
+    <button onclick="workspaceSearch('open')">
       <div class="flex items-center justify-between mb-2"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Open concerns</span><i data-lucide="folder-open" class="w-4 h-4 text-brand"></i></div>
       <div class="font-display font-extrabold text-3xl text-ink" id="kpiOpen">0</div>
       <div class="text-[11px] font-semibold text-slate-400 mt-1" id="kpiOpenSub">across all years</div>
-    </div>
-    <div class="bg-card rounded-3xl border border-line shadow-soft p-4 sm:p-5 relative overflow-hidden">
-      <div class="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-critSoft"></div>
+    </button>
+    <button onclick="workspaceSearch('high')">
+
       <div class="flex items-center justify-between mb-2 relative"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">High / critical</span><i data-lucide="siren" class="w-4 h-4 text-crit"></i></div>
       <div class="font-display font-extrabold text-3xl text-crit relative" id="kpiRisk">0</div>
       <div class="text-[11px] font-semibold text-slate-400 mt-1 relative" id="kpiRiskSub">need DSL review</div>
-    </div>
-    <div class="bg-card rounded-3xl border border-line shadow-soft p-4 sm:p-5">
+    </button>
+    <button onclick="workspaceSearch('overdue')">
       <div class="flex items-center justify-between mb-2"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Overdue actions</span><i data-lucide="alarm-clock" class="w-4 h-4 text-med"></i></div>
       <div class="font-display font-extrabold text-3xl text-med" id="kpiOverdue">0</div>
       <div class="text-[11px] font-semibold text-slate-400 mt-1" id="kpiOverdueSub">past due date</div>
-    </div>
-    <div class="bg-card rounded-3xl border border-line shadow-soft p-4 sm:p-5">
+    </button>
+    <button onclick="workspaceSearch('agency')">
       <div class="flex items-center justify-between mb-2"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Multi-agency</span><i data-lucide="git-merge" class="w-4 h-4 text-police"></i></div>
       <div class="font-display font-extrabold text-3xl text-police" id="kpiAgency">0</div>
       <div class="text-[11px] font-semibold text-slate-400 mt-1" id="kpiAgencySub">externally referred</div>
-    </div>
+    </button>
+  </div>
+  <div class="ws-links">
+    <button id="bhHome" hidden class="ws-link" onclick="showBehaviour()"></button>
+    <button id="wsIncident" hidden class="ws-link" onclick="go('incidents')"><i data-lucide="clipboard-list"></i><span>Incidents &amp; accidents<small>View reports and analyse trends</small></span><i data-lucide="chevron-right"></i></button>
+    <button class="ws-link" onclick="go('tasks');setTaskFilter('mine')"><i data-lucide="list-checks"></i><span>My actions<small>See tasks assigned to me</small></span><i data-lucide="chevron-right"></i></button>
   </div>
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
     <div class="md:col-span-2 bg-card rounded-4xl border border-line shadow-soft p-5 sm:p-6">
       <div class="flex items-center justify-between mb-5">
-        <div><h3 class="font-display font-bold text-base text-ink">Priority watchlist</h3><p class="text-xs text-slate-400 font-medium">Students carrying the highest current risk</p></div>
+        <div><h3 class="font-display font-bold text-base text-ink">Priority concerns</h3><p class="text-xs text-slate-400 font-medium">Open cases ordered by risk, then date</p></div>
         <button onclick="go('concerns')" class="text-xs font-bold text-brand hover:text-brandDark flex items-center gap-1">View all <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
       </div>
       <div id="watchlist" class="space-y-2.5"></div>
@@ -310,7 +327,7 @@ tailwind.config = {
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
     <div class="bg-card rounded-4xl border border-line shadow-soft p-5 sm:p-6">
-      <h3 class="font-display font-bold text-base text-ink mb-4">Your next actions</h3>
+      <h3 class="font-display font-bold text-base text-ink mb-4">Upcoming actions</h3>
       <div id="myActions" class="space-y-2.5"></div>
     </div>
     <div class="md:col-span-2 bg-card rounded-4xl border border-line shadow-soft p-5 sm:p-6">
@@ -321,26 +338,32 @@ tailwind.config = {
 </section>
 <!-- ===================== CONCERNS ===================== -->
 <section data-view="concerns" class="hidden fade space-y-4">
+  <div class="ws-head">
+    <div><h2>Open concerns</h2><p>Review cases by priority or follow their progress on the board.</p></div>
+    <button class="ws-new" onclick="openReport()"><i data-lucide="plus"></i>New concern</button>
+  </div>
   <div class="bg-card rounded-4xl border border-line shadow-soft p-4 sm:p-5">
     <div class="flex flex-col lg:flex-row lg:items-center gap-3">
       <div class="relative flex-1">
         <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
-        <input id="conSearch" oninput="onConcernsFilterChangeDebounced()" placeholder="Search student, category, reporter…" class="w-full h-12 pl-11 pr-4 rounded-2xl bg-dim border border-transparent text-sm font-medium">
+        <input id="conSearch" aria-label="Search concerns" oninput="onConcernsFilterChangeDebounced()" placeholder="Search student, category, reporter…" class="w-full h-12 pl-11 pr-4 rounded-2xl bg-dim border border-transparent text-sm font-medium">
       </div>
       <div class="grid grid-cols-2 sm:flex gap-2.5">
-        <select id="conCategory" onchange="onConcernsFilterChange()" class="h-12 px-3 rounded-2xl bg-dim border border-transparent text-sm font-bold text-slate-700"><option value="All">All categories</option></select>
-        <select id="conRisk" onchange="onConcernsFilterChange()" class="h-12 px-3 rounded-2xl bg-dim border border-transparent text-sm font-bold text-slate-700">
+        <select id="conCategory" aria-label="Concern category" onchange="onConcernsFilterChange()" class="h-12 px-3 rounded-2xl bg-dim border border-transparent text-sm font-bold text-slate-700"><option value="All">All categories</option></select>
+        <select id="conRisk" aria-label="Risk level" onchange="onConcernsFilterChange()" class="h-12 px-3 rounded-2xl bg-dim border border-transparent text-sm font-bold text-slate-700">
           <option value="All">All risk</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option>
         </select>
-        <select id="conStatus" onchange="onConcernsFilterChange()" class="h-12 px-3 rounded-2xl bg-dim border border-transparent text-sm font-bold text-slate-700">
+        <select id="conStatus" aria-label="Case status" onchange="onConcernsFilterChange()" class="h-12 px-3 rounded-2xl bg-dim border border-transparent text-sm font-bold text-slate-700">
           <option value="Active">Active cases</option><option value="All">All statuses</option><option>New</option><option>In progress</option><option>Monitoring</option><option>Referred</option>
         </select>
-        <button onclick="exportCSV()" class="h-12 px-4 rounded-2xl bg-card border border-line text-sm font-bold text-slate-600 hover:bg-dim flex items-center justify-center gap-2"><i data-lucide="download" class="w-4 h-4"></i><span class="hidden sm:inline">Export</span></button>
+        <button aria-label="Export CSV" onclick="exportCSV()" class="h-12 px-4 rounded-2xl bg-card border border-line text-sm font-bold text-slate-600 hover:bg-dim flex items-center justify-center gap-2"><i data-lucide="download" class="w-4 h-4"></i><span class="hidden sm:inline">Export</span></button>
       </div>
     </div>
   </div>
   <div class="flex items-center justify-between px-1">
-    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider"><span id="conCount">0</span> concerns</p>
+    <div class="flex flex-wrap gap-2 items-center text-xs font-semibold"><span><span id="conCount">0</span> concerns</span>
+      <button class="text-brand p-2" onclick="clearConcernFilters()">Clear filters</button>
+    </div>
     <div class="flex bg-dim p-1 rounded-full text-xs font-bold">
       <button id="vBoard" onclick="setConView('board')" class="px-3 py-1.5 rounded-full nav-active text-brandDark">Board</button>
       <button id="vList" onclick="setConView('list')" class="px-3 py-1.5 rounded-full text-slate-500">List</button>
@@ -378,7 +401,7 @@ tailwind.config = {
     <button onclick="resetBehaviourFilters()" class="text-sm font-bold text-brand">Clear filters</button>
   </div>
   <div id="bhFilters" class="flex flex-wrap gap-2 text-sm" onchange="renderBehaviour()">
-    <input id="bhQuery" aria-label="Search behaviour" placeholder="Student, grade, location or type" class="rounded-xl bg-card border border-line p-3" oninput="renderBehaviour()">
+    <input id="bhQuery" type="search" aria-label="Search behaviour" placeholder="Student, grade, location or type" class="rounded-xl bg-card border border-line p-3" oninput="renderBehaviour()">
     <select id="bhPhase" aria-label="Phase" class="rounded-xl bg-card border border-line p-3"><option value="">All phases</option><option>Primary</option><option>Secondary</option><option>Unrouted</option></select>
     <select id="bhGroup" aria-label="Incident filter" class="rounded-xl bg-card border border-line p-3"><option value="">All incidents</option><option>Needs review</option><option>Unlinked</option><option>Monitoring</option><option>Closed</option><option>Injury</option><option>Red</option><option>Orange</option><option>Yellow</option></select>
     <label>From <input type="date" id="bhFrom" class="rounded-xl bg-card border border-line p-2"></label>
@@ -432,9 +455,10 @@ tailwind.config = {
 <!-- ===================== ACTIONS / TASKS ===================== -->
 <section data-view="tasks" class="hidden fade space-y-4">
   <div class="bg-card rounded-4xl border border-line shadow-soft p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div class="flex bg-dim p-1 rounded-full text-xs font-bold w-fit">
+    <div class="flex flex-wrap bg-dim p-1 rounded-xl text-xs font-bold max-w-full">
       <button data-tfilter="open" onclick="setTaskFilter('open')" class="task-fbtn px-4 py-2 rounded-full nav-active text-brandDark">Outstanding</button>
       <button data-tfilter="mine" onclick="setTaskFilter('mine')" class="task-fbtn px-4 py-2 rounded-full text-slate-500">Assigned to me</button>
+      <button data-tfilter="overdue" onclick="setTaskFilter('overdue')" class="task-fbtn px-4 py-2 rounded-full text-slate-500">Overdue</button>
       <button data-tfilter="done" onclick="setTaskFilter('done')" class="task-fbtn px-4 py-2 rounded-full text-slate-500">Completed</button>
     </div>
     <p class="text-xs font-semibold text-slate-400"><span id="taskSummary">0 outstanding</span></p>
@@ -735,6 +759,16 @@ tailwind.config = {
       <button type="button" onclick="openIncidentReport()" class="px-4 h-10 rounded-full bg-brand text-white text-sm font-bold">New incident / accident report</button>
     </div>
   </div>
+  <div id="wsIncidentFilters" class="space-y-4" hidden>
+    <div class="ws-filter" oninput="renderIncidentReports()">
+      <input id="wsIncidentQuery" type="search" aria-label="Search incident reports" placeholder="Search people, location or reporter">
+      <label>From <input id="wsIncidentFrom" type="date"></label>
+      <label>To <input id="wsIncidentTo" type="date"></label>
+      <input id="wsIncidentType" type="hidden">
+      <button class="text-brand font-bold" onclick="resetIncidentFilters()">Clear filters</button>
+    </div>
+    <div class="ws-stats" id="wsIncidentTotals"></div>
+  </div>
   <div id="incidentReportStatus" role="status" class="text-sm text-slate-600"></div>
   <div id="incidentReportList" class="space-y-3"></div>
   <section id="incidentAnalytics" hidden class="space-y-4" aria-label="Incident and accident analytics">
@@ -763,6 +797,11 @@ tailwind.config = {
 
 <article id="incidentPrintReport" class="printed-report"></article>
 
+<dialog id="wsDialog" aria-labelledby="wsTitle" onclose="closeWorkspaceSearch()">
+  <div class="ws-head"><h2 id="wsTitle"></h2><button class="ws-tool" onclick="closeWorkspaceSearch()" aria-label="Close search">Close</button></div>
+  <input id="wsQuery" type="search" autocomplete="off" aria-label="Search records" autofocus>
+  <div id="wsResults"></div>
+</dialog>
 <dialog id="reportTypeDialog" aria-labelledby="reportTypeTitle" class="w-11/12 max-w-md rounded-4xl bg-surface shadow-lift backdrop:bg-ink/50">
   <div class="p-5">
     <div class="mb-4 flex items-center justify-between gap-3">
@@ -1805,7 +1844,7 @@ function assigneeNames(){
 
 // ---------- Navigation ----------
 const VIEW_META = {
-  dashboard:['Dashboard','Campus safeguarding overview'],
+  dashboard:['Overview','Safeguarding & wellbeing'],
   concerns:['Concerns','Triage, manage and track every case'],
   incidents:['Incidents & accidents','Review submitted reports'],
   archive:['Archive','Resolved cases, kept for the record'],
@@ -1848,9 +1887,13 @@ function go(view){
   if(view==='tasks') tasksVisibleCount = LIST_PAGE_SIZE;
 
   CURRENT_VIEW = view;
+  document.querySelectorAll('#wsMobile [data-jump]').forEach(b=>{
+    if(b.dataset.jump===view) b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
   document.querySelectorAll('[data-view]').forEach(s=> s.classList.toggle('hidden', s.dataset.view!==view));
   document.querySelectorAll('.nav-btn').forEach(b=>{
-    const on=b.dataset.nav===view; b.classList.toggle('nav-active',on);
+    const on=b.dataset.nav===view; if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); b.classList.toggle('nav-active',on);
     b.querySelector('.nav-ico')?.classList.toggle('text-slate-400',!on);
   });
   const meta = VIEW_META[view] || ['View',''];
@@ -2140,7 +2183,102 @@ function updateCounts(){
 }
 
 // ---------- DASHBOARD ----------
+// Use only the current session's loaded records. No separate search cache.
+function closeWorkspaceSearch(){
+  const dialog=$('wsDialog');
+  if(dialog.open) dialog.close();
+  $('wsResults').replaceChildren();
+  $('wsQuery').value='';
+}
+function workspaceSearch(mode='all'){
+  if(!ME.token || IS_TEACHER()) return;
+  const dialog=$('wsDialog'), query=$('wsQuery'), results=$('wsResults');
+  $('wsTitle').textContent=({all:'Search records',open:'Open concerns',high:'High and critical concerns',agency:'Multi-agency concerns',overdue:'Overdue actions'})[mode];
+  query.value='';
+  query.placeholder=mode==='all'?'Student, case reference, category or action':'Filter this list';
+  function draw(){
+    const term=query.value.trim().toLowerCase();
+    results.replaceChildren();
+    if(!ME.token || IS_TEACHER()) return;
+    if(!term && mode==='all'){
+      results.innerHTML='<p>Start typing to find students, concerns and actions.</p>';
+      return;
+    }
+    let count=0;
+    function add(label,meta,select,keywords=''){
+      if(![label,meta,keywords].join(' ').toLowerCase().includes(term)) return;
+      if(++count>60) return;
+      const button=document.createElement('button');
+      button.className='ws-row';
+      button.innerHTML=`<b>${esc(label)}</b><small>${esc(meta)}</small>`;
+      button.onclick=()=>{closeWorkspaceSearch();select();};
+      results.append(button);
+    }
+    if(mode==='all' && IS_DSL_OR_PRINCIPAL()){
+      for(const s of DB.students) add(s.name,['Student',s.year,s.form].filter(Boolean).join(' · '),()=>openStudent(s.id));
+    }
+    if(mode!=='overdue'){
+      for(const c of visibleCases()){
+        if(mode!=='all' && !isOpen(c)) continue;
+        if(mode==='high' && !['Critical','High'].includes(c.risk)) continue;
+        if(mode==='agency' && !c.agencies?.length) continue;
+        add(c.studentName,[c.category,c.risk,c.status,fmtShort(c.date)].join(' · '),()=>openCase(c.id),c.id);
+      }
+    }
+    if(mode==='all'||mode==='overdue'){
+      for(const a of allActions()){
+        if(mode==='overdue' && (a.done || !a.due || !(new Date(a.due)<today()))) continue;
+        add(a.student,`${a.done?'Completed':'Action'} · ${a.text}${a.due?' · '+fmtShort(a.due):''}`,()=>openCase(a.caseId));
+      }
+    }
+    if(!count || count>60) results.insertAdjacentHTML('beforeend',count?`<p>First 60 of ${count}. Refine your search to see more.</p>`:'<p>No matching records.</p>');
+  }
+  query.oninput=draw;
+  draw();
+  dialog.showModal();
+  query.focus();
+}
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k' && ME.token && !IS_TEACHER() &&
+     !document.querySelector('dialog[open]') && $('authOverlay').classList.contains('hidden')){
+    e.preventDefault();
+    workspaceSearch();
+  }
+});
+function workspaceOverview(){
+  const hour=new Date().getHours();
+  $('wsHello').textContent='Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+(ME.name?', '+ME.name.split(' ')[0]:'');
+  $('wsDate').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('wsIncident').hidden=!canViewIncidents();
+  $('wsFind').hidden=IS_TEACHER();
+  document.querySelectorAll('#wsMetrics button').forEach(button=>button.disabled=IS_TEACHER());
+}
+function resetIncidentFilters(){
+  for(const id of ['wsIncidentQuery','wsIncidentFrom','wsIncidentTo','wsIncidentType']) $(id).value='';
+  if(incidentReports && CURRENT_VIEW==='incidents') renderIncidentReports();
+}
+function incidentSelection(){
+  const q=$('wsIncidentQuery').value.trim().toLowerCase();
+  const from=$('wsIncidentFrom').value, to=$('wsIncidentTo').value, type=$('wsIncidentType').value;
+  const selection=incidentReports.filter(r=>{
+    const day=(r.occurredAt||'').slice(0,10);
+    return (!from||day>=from)&&(!to||day<=to)&&[r.people,r.location,r.reporter,r.type].join(' ').toLowerCase().includes(q);
+  });
+  const types=['','Incident','Accident','Near miss'];
+  $('wsIncidentTotals').innerHTML=types.map((t,i)=>`<button aria-pressed="${t===type}" data-kind="${t}"><span>${['All reports','Incidents','Accidents','Near misses'][i]}</span><strong>${t?selection.filter(r=>r.type===t).length:selection.length}</strong></button>`).join('');
+  for(const button of $('wsIncidentTotals').children) button.onclick=()=>{
+    $('wsIncidentType').value=button.dataset.kind;
+    renderIncidentReports();
+    $('wsIncidentTotals').querySelector('[aria-pressed=true]').focus();
+  };
+  const rows=selection.filter(r=>!type||r.type===type);
+  $('incidentReportStatus').textContent=from && to && from>to?'Choose an end date on or after the start date.':rows.length?`Showing ${rows.length} of ${incidentReports.length} reports · Select a report for details and printing.`:incidentReports.length?'No matches. Try clearing filters.':'No incident or accident reports yet.';
+  return rows;
+}
+
+
 function renderDashboard(){
+  workspaceOverview();
   renderBehaviour();
   const cs=visibleCases(); const open=cs.filter(isOpen);
   const risky=open.filter(c=>c.risk==='High'||c.risk==='Critical');
@@ -2202,6 +2340,11 @@ function setConView(v){ conView=v;
   $('conBoard').classList.toggle('hidden',v!=='board');
   $('conList').classList.toggle('hidden',v!=='list');
   renderConcerns();
+}
+function clearConcernFilters(){
+  $('conSearch').value='';
+  for(const id of ['conCategory','conRisk','conStatus']) $(id).selectedIndex=0;
+  onConcernsFilterChange();
 }
 function filteredConcerns(){
   const q=($('conSearch')?.value||'').toLowerCase();
@@ -2443,11 +2586,12 @@ function loadMoreTasks(){ tasksVisibleCount += LIST_PAGE_SIZE; renderTasks(); }
 function renderTasks(){
   let full=allActions();
   if(taskFilter==='open') full=full.filter(a=>!a.done);
+  else if(taskFilter==='overdue') full=full.filter(a=>!a.done && a.due && new Date(a.due)<today());
   else if(taskFilter==='mine') full=full.filter(a=>!a.done && a.owner===ME.name);
   else full=full.filter(a=>a.done);
   full.sort((a,b)=> (a.done?1:0)-(b.done?1:0) || new Date(a.due||0)-new Date(b.due||0));
   const out=full.filter(a=>!a.done).length;
-  $('taskSummary').textContent = `${out} outstanding`;
+  $('taskSummary').textContent = taskFilter==='done'?full.length+' completed':out+' outstanding';
   const acts = full.slice(0, tasksVisibleCount);
   const remaining = full.length - acts.length;
   $('taskList').innerHTML = (acts.length? acts.map(a=>{
@@ -2673,13 +2817,17 @@ function canViewIncidents(){
 }
 
 function clearIncidentReports(){
+  $('wsIncidentFilters').hidden=true;
+  $('wsIncidentTotals').replaceChildren();
   incidentListRequest++;
+  $('incidentReportStatus').hidden=false;
   $('incidentReportStatus').textContent = '';
   $('incidentReportList').replaceChildren();
   $('incidentAnalyticsResults').replaceChildren();
   $('incidentAnalyticsRange').textContent = '';
   clearIncidentPrint();
   incidentReports = null;
+  resetIncidentFilters();
 }
 
 async function loadIncidentReports(){
@@ -2701,6 +2849,7 @@ async function loadIncidentReports(){
   }
 
   incidentReports = result.data;
+  $('incidentReportStatus').hidden=!$('incidentAnalytics').hidden;
   status.textContent = incidentReports.length ? '' : 'No incident or accident reports yet.';
   renderIncidentReports();
   renderIncidentAnalytics();
@@ -2723,17 +2872,21 @@ function renderIncidentMarkers(wrap, markers){
 }
 
 function renderIncidentReports(){
+  if(!incidentReports || !canViewIncidents()) return;
+  const reports=incidentSelection();
+  $('wsIncidentFilters').hidden=!$('incidentAnalytics').hidden;
   const list = $('incidentReportList');
-  list.innerHTML = incidentReports.map(report =>
+  list.innerHTML = reports.map(report =>
     `<details class="rounded-2xl bg-card border border-line p-4">
-      <summary class="cursor-pointer break-words text-sm font-bold text-ink">${esc(report.type)} · ${esc(report.occurredAt?.replace('T',' '))} · ${esc(report.people)}</summary>
+      <summary class="text-sm"><div class="ws-row"><b>${esc(report.people)}</b><span class="ws-tag">${esc(report.type)}</span></div>
+        <div class="ws-row"><small>${esc(report.occurredAt?.replace('T',' '))} &middot; ${esc(report.location)}</small><small>Reported by ${esc(report.reporter)}</small></div></summary>
       <button type="button" data-print-report class="mt-4 px-4 h-10 rounded-full border border-line text-sm font-bold">Print report</button>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2">${incidentReportFields(report)}</dl>
       ${report.bodyMap?.length ? '<div class="mt-4 space-y-2" data-incident-markers></div>' : ''}
     </details>`
   ).join('');
   [...list.children].forEach((details,index) => {
-    const report = incidentReports[index];
+    const report = reports[index];
     details.querySelector('[data-print-report]').addEventListener('click', () => printIncidentReport(report));
     const wrap = details.querySelector('[data-incident-markers]');
     if(!wrap) return;
@@ -2797,6 +2950,8 @@ function showIncidentPanel(analytics){
   $('incidentReportsTab').setAttribute('aria-pressed', String(!analytics));
   $('incidentAnalytics').hidden = !analytics;
   $('incidentReportList').hidden = analytics;
+  $('wsIncidentFilters').hidden=analytics || !incidentReports;
+  $('incidentReportStatus').hidden=analytics && !!incidentReports;
   if(analytics) renderIncidentAnalytics();
 }
 
@@ -3805,25 +3960,31 @@ function behaviourBars(title,items,trend=false){
 function renderBehaviour(limit=40){
   if(!IS_DSL_OR_PRINCIPAL()) return;
   const all=behaviourSignals();
-  $('bhHome').textContent=$('bhMessage').textContent.startsWith('Updated')?
-    `Behaviour  /  ${all.filter(x=>x.pending).length} need review  /  ${all.filter(x=>!x.r.studentId).length} unlinked`:'Behaviour  /  '+$('bhMessage').textContent;
-  if(CURRENT_VIEW!=='behaviour'){ $('bhResults').replaceChildren(); return; }
+  const pending=all.filter(x=>x.pending).length;
+  const message=$('bhMessage').textContent.startsWith('Updated')?
+    `${pending} need review &middot; ${all.filter(x=>!x.r.studentId).length} unlinked`:esc($('bhMessage').textContent);
+  $('bhHome').innerHTML=`<i data-lucide="activity"></i><span>Behaviour<small>${message}</small></span><i data-lucide="chevron-right"></i>`;
+  $('bhHome').onclick=()=>showBehaviour('',pending?'Needs review':'');
+  if(CURRENT_VIEW!=='behaviour'){ $('bhResults').replaceChildren(); icons(); return; }
   const q=$('bhQuery').value.trim().toLowerCase(), phase=$('bhPhase').value, group=$('bhGroup').value;
   const from=$('bhFrom').value,to=$('bhTo').value;
-  const rows=all.filter(({r,pending})=>
+  const matches=all.filter(({r,pending})=>
     (!behaviourStudent || r.studentId===behaviourStudent) && (!phase||r.phase===phase) &&
     (!from||r.date>=from) && (!to||r.date<=to) &&
-    (!group || group===r.card || group===r.status || (group==='Injury' && (r.injury||r.medical)) || (group==='Needs review' && pending)) &&
+
     (!q || [r.student,r.reportedAs,r.grade,r.location,...r.types].join(' ').toLowerCase().includes(q)));
-  const summary=[['Incidents',rows.length,''],['Needs review',rows.filter(x=>x.pending).length,'Needs review'],['Unlinked',rows.filter(x=>!x.r.studentId).length,'Unlinked'],['Monitoring',rows.filter(x=>x.r.status==='Monitoring').length,'Monitoring']];
+  const rows=matches.filter(({r,pending})=>(!group || group===r.card || group===r.status || (group==='Injury' && (r.injury||r.medical)) || (group==='Needs review' && pending)));
+  const summary=[['Incidents',matches.length,''],['Needs review',matches.filter(x=>x.pending).length,'Needs review'],['Unlinked',matches.filter(x=>!x.r.studentId).length,'Unlinked'],['Monitoring',matches.filter(x=>x.r.status==='Monitoring').length,'Monitoring']];
   $('bhResults').innerHTML=(behaviourStudent?`<b>Student filter &middot; ${esc(studentById(behaviourStudent)?.name||behaviourStudent)}</b>`:'')+
-    `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${summary.map(([label,n,g])=>`<button class="text-left rounded-2xl p-4 bg-card border border-line" onclick="$('bhGroup').value='${g}';renderBehaviour()"><div class="text-xs font-bold text-slate-500">${label}</div><strong class="text-2xl text-brand">${n}</strong></button>`).join('')}</div>
+    `<div class="ws-stats">${summary.map(([label,n,g])=>`<button aria-pressed="${g===group}" class="text-left rounded-2xl p-4 bg-card border border-line" onclick="$('bhGroup').value='${g}';renderBehaviour()"><div class="text-xs font-bold text-slate-500">${label}</div><strong class="text-2xl text-brand">${n}</strong></button>`).join('')}</div>
     <p class="text-xs text-slate-500">Review prompts use the full history and visible open concerns. They never change safeguarding risk. Report urgent concerns directly.</p>`+
-    (rows.length?`<div class="grid md:grid-cols-2 gap-3">${behaviourBars("Latest months with incidents",rows.map(x=>x.r.date.slice(0,7)),true)}${behaviourBars('Incident types',rows.flatMap(x=>x.r.types))}${behaviourBars('Locations',rows.map(x=>x.r.location))}${behaviourBars('Cards',rows.map(x=>x.r.card))}</div>`:
+    (rows.length?`<details class="ws-chart"><summary>Explore trends, incident types, locations and cards</summary><div class="grid md:grid-cols-2 gap-3 mt-4">${behaviourBars("Latest months with incidents",rows.map(x=>x.r.date.slice(0,7)),true)}${behaviourBars('Incident types',rows.flatMap(x=>x.r.types))}${behaviourBars('Locations',rows.map(x=>x.r.location))}${behaviourBars('Cards',rows.map(x=>x.r.card))}</div></details>`:
       '<p class="text-sm">No incidents to display.</p>')+
-    rows.slice(0,limit).map(({r,i,reasons})=>`<details class="bg-card border border-line rounded-2xl p-4 text-sm" ontoggle="if(this.open) behaviourDetail(${i},this.lastElementChild)">
-      <summary class="cursor-pointer"><strong>${esc(r.student)}</strong> &middot; ${esc(r.phase)} / ${esc(r.grade)} &middot; ${esc(r.date)} ${esc(r.timeLabel)}
-      <span class="font-bold text-brand">${esc(r.status)}</span>
+    '<h3 class="font-display font-bold">Incident log &middot; '+rows.length+'</h3>'+
+    rows.slice(0,limit).map(({r,i,reasons,pending})=>`<details class="bg-card border border-line rounded-2xl p-4 text-sm" ontoggle="if(this.open) behaviourDetail(${i},this.lastElementChild)">
+      <summary><div class="ws-row"><strong>${esc(r.student)}</strong><span class="ws-tag ${pending?'alert':''}">${pending?'Needs review · ':''}${esc(r.status)}</span></div>
+      <div class="ws-row"><small>${esc(r.phase)} / ${esc(r.grade)} &middot; ${esc(r.date)} ${esc(r.timeLabel)}</small></div>
+
       <div class="mt-1">${esc(r.types.join(', '))} &middot; ${esc(r.location)} &middot; Card: ${esc(r.card)}</div>
       <div class="font-semibold text-amber-700">${esc(reasons.join(' / '))}</div></summary><div class="space-y-3 mt-4"></div></details>`).join('')+
     (rows.length>limit?`<button class="font-bold text-brand" onclick="renderBehaviour(${limit+40})">Show more</button>`:'');
@@ -7369,6 +7530,10 @@ function initIdleWatchers(){
 }
 
 function signOut(){
+  $('wsMobile').hidden=true;
+  closeWorkspaceSearch();
+  $('wsFind').hidden=true;
+  $('wsHello').textContent='';
   clearBehaviour();
   clearIncidentReports();
   stopIdleTimer();
@@ -7444,6 +7609,10 @@ function signOut(){
 // the tab was backgrounded, or was revoked. Same end state as signOut(),
 // but skips the (redundant, already-failed) server logout call and says why.
 function handleSessionExpired(){
+  $('wsMobile').hidden=true;
+  closeWorkspaceSearch();
+  $('wsFind').hidden=true;
+  $('wsHello').textContent='';
   clearBehaviour();
   if(!ME.token) return; // already signed out
   clearIncidentReports();
@@ -7479,7 +7648,10 @@ function closeMobileNav(){
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeMobileNav(); });
 
 function applyRoleLayout(){
+  $('wsMobile').hidden=!ME.token || IS_TEACHER();
   for(const el of [document.querySelector('[data-nav="behaviour"]'),$('bhHome'),$('bhType')]) el.classList.toggle('hidden',!IS_DSL_OR_PRINCIPAL());
+  $('bhHome').hidden=!IS_DSL_OR_PRINCIPAL();
+  $('wsFind').hidden=IS_TEACHER();
   if(!IS_DSL_OR_PRINCIPAL()) clearBehaviour();
   document.querySelector('[data-nav="incidents"]').classList.toggle('hidden', !canViewIncidents());
   const teacher=IS_TEACHER();

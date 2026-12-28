@@ -91,10 +91,14 @@ async function main() {
         status:'Linked',activity:[],reviews:[],measures:[]};
       behaviourRows=[sample,{...sample},{...sample},{...sample,studentId:'',status:'Unlinked'}];
       go('behaviour');
-      if(document.querySelectorAll('#bhResults details').length!==4) throw Error('Missing incidents');
+      if(document.querySelectorAll('#bhResults details[ontoggle]').length!==4) throw Error('Missing incidents');
       if(!behaviourSignals()[0].reasons.includes('3 incidents in 7 days')) throw Error('Missing repetition signal');
-      behaviourDetail(0,document.querySelector('#bhResults details').lastElementChild);
+      behaviourDetail(0,document.querySelector('#bhResults details[ontoggle]').lastElementChild);
       if(document.querySelector('#bhResults img')) throw Error('Incident HTML was not escaped');
+      $('bhGroup').value='Unlinked';
+      renderBehaviour();
+      if(document.querySelectorAll('#bhResults details[ontoggle]').length!==1 ||
+         document.querySelector('#bhResults .ws-stats strong').textContent!=='4') throw Error('Behaviour totals changed with selection');
       if(behaviourChronology('perf_1').length!==3 || behaviourChronology('').length) throw Error('Wrong linked history');
       ME.role='Teacher';
       applyRoleLayout();
@@ -126,6 +130,23 @@ async function main() {
         if(calls.filter(x=>x===action).length!==1) throw Error('Unexpected requests: '+calls.join(','));
       }
       if(!studentById('s') || !Array.isArray(incidentReports)) throw Error('Incomplete sync');
+      incidentReports=[{type:'Incident',people:'Example A',location:'Hall',occurredAt:'2026-03-01T10:00'},
+        {type:'Accident',people:'Example B',location:'Gym',occurredAt:'2026-03-02T10:00'}];
+      $('wsIncidentQuery').value='gym';
+      renderIncidentReports();
+      const printed=printIncidentReport;
+      let chosen;
+      printIncidentReport=r=>chosen=r;
+      document.querySelector('[data-print-report]').click();
+      printIncidentReport=printed;
+      if(chosen!==incidentReports[1] || $('incidentReportList').children.length!==1) throw Error('Wrong filtered report');
+      $('wsDialog').showModal=function(){this.open=true};
+      $('wsDialog').close=function(){this.open=false};
+      workspaceSearch();
+      $('wsQuery').value='Test';
+      $('wsQuery').oninput();
+      if(!$('wsResults').querySelector('button')) throw Error('Missing student in search');
+      closeWorkspaceSearch();
       go('behaviour');
       if(incidentReports!==null || CURRENT_VIEW!=='behaviour') throw Error('Incident view did not clear');
       signOut();

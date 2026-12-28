@@ -12,12 +12,13 @@
 // network-first HTML means the next load picks up the new version with no
 // "update available" prompt needed.
 
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE_NAME = 'safeguarding-shell-' + CACHE_VERSION;
 
 const SHELL_URLS = [
   './',
   './index.html',
+  './workspace.css',
   './manifest.json',
   './vendor/lucide-0.462.0.js',
   './vendor/chart-4.4.7.umd.min.js',
